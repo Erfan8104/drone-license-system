@@ -1,0 +1,37 @@
+import type { Prisma, PrismaClient } from '@prisma/client';
+
+// Phase 6 — Audit Log ساده. از هم داخل Transaction (tx) و هم مستقیم (prisma) قابل استفاده است.
+type PrismaOrTx = PrismaClient | Prisma.TransactionClient;
+
+export const AUDIT_ACTIONS = {
+  COMPANY_APPROVED: 'COMPANY_APPROVED',
+  COMPANY_REJECTED: 'COMPANY_REJECTED',
+  COMPANY_SUSPENDED: 'COMPANY_SUSPENDED',
+  COMPANY_REACTIVATED: 'COMPANY_REACTIVATED',
+  SERVICE_AREA_ACTIVATED: 'SERVICE_AREA_ACTIVATED',
+  SERVICE_AREA_DEACTIVATED: 'SERVICE_AREA_DEACTIVATED',
+  APPLICATION_APPROVED: 'APPLICATION_APPROVED',
+  APPLICATION_REJECTED: 'APPLICATION_REJECTED',
+} as const;
+
+export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
+
+export interface AuditEventInput {
+  actorUserId?: string | null;
+  action: AuditAction;
+  entityType: string;
+  entityId: string;
+  metadata?: Record<string, unknown>;
+}
+
+export async function recordAudit(client: PrismaOrTx, input: AuditEventInput): Promise<void> {
+  await client.auditLog.create({
+    data: {
+      actorUserId: input.actorUserId ?? null,
+      action: input.action,
+      entityType: input.entityType,
+      entityId: input.entityId,
+      metadata: (input.metadata ?? undefined) as never,
+    },
+  });
+}

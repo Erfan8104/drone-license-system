@@ -1,0 +1,122 @@
+import { Request, Response } from 'express';
+import * as adminService from './admin.service';
+import {
+  parsePagination,
+  throwIfInvalid,
+  validateCompanyStatusFilter,
+  validateCompanyStatusInput,
+  validateServiceAreaInput,
+  validateServiceAreaStatusInput,
+} from './admin.validation';
+
+// ---------- Dashboard ----------
+
+export async function getDashboard(_req: Request, res: Response) {
+  const summary = await adminService.getDashboardSummary();
+  res.status(200).json({ success: true, data: summary, message: 'خلاصه وضعیت سیستم دریافت شد.' });
+}
+
+// ---------- Companies ----------
+
+export async function listCompanies(req: Request, res: Response) {
+  const { page, pageSize } = parsePagination(req.query as Record<string, unknown>);
+  const status = validateCompanyStatusFilter(req.query.status);
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : undefined;
+
+  const result = await adminService.listCompanies({ page, pageSize, search, status });
+  res.status(200).json({ success: true, data: result, message: 'لیست شرکت‌ها دریافت شد.' });
+}
+
+export async function getCompany(req: Request, res: Response) {
+  const result = await adminService.getCompanyDetail(req.params.id);
+  res.status(200).json({ success: true, data: result, message: 'جزئیات شرکت دریافت شد.' });
+}
+
+export async function updateCompanyStatus(req: Request, res: Response) {
+  const errors = validateCompanyStatusInput(req.body);
+  throwIfInvalid(errors);
+
+  const company = await adminService.updateCompanyStatus(
+    req.user!.userId,
+    req.params.id,
+    req.body.status,
+    req.body.reason,
+  );
+
+  res.status(200).json({ success: true, data: { company }, message: 'وضعیت شرکت به‌روزرسانی شد.' });
+}
+
+// ---------- Company Service Areas (Admin oversight) ----------
+
+export async function listServiceAreas(req: Request, res: Response) {
+  const items = await adminService.listCompanyServiceAreas(req.params.id);
+  res.status(200).json({ success: true, data: { items }, message: 'لیست محدوده‌های فعالیت دریافت شد.' });
+}
+
+export async function createServiceArea(req: Request, res: Response) {
+  const errors = validateServiceAreaInput(req.body);
+  throwIfInvalid(errors);
+
+  const { name, geometry, centerLat, centerLng } = req.body;
+  const serviceArea = await adminService.createCompanyServiceArea(req.params.id, {
+    name,
+    geometry,
+    centerLat,
+    centerLng,
+  });
+
+  res.status(201).json({ success: true, data: { serviceArea }, message: 'محدوده فعالیت ایجاد شد.' });
+}
+
+export async function updateServiceArea(req: Request, res: Response) {
+  const errors = validateServiceAreaInput(req.body);
+  throwIfInvalid(errors);
+
+  const { name, geometry, centerLat, centerLng } = req.body;
+  const serviceArea = await adminService.updateCompanyServiceArea(req.params.id, req.params.areaId, {
+    name,
+    geometry,
+    centerLat,
+    centerLng,
+  });
+
+  res.status(200).json({ success: true, data: { serviceArea }, message: 'محدوده فعالیت به‌روزرسانی شد.' });
+}
+
+export async function updateServiceAreaStatus(req: Request, res: Response) {
+  const errors = validateServiceAreaStatusInput(req.body);
+  throwIfInvalid(errors);
+
+  const serviceArea = await adminService.updateCompanyServiceAreaStatus(
+    req.params.id,
+    req.params.areaId,
+    req.body.status,
+    req.user!.userId,
+  );
+
+  res.status(200).json({ success: true, data: { serviceArea }, message: 'وضعیت محدوده فعالیت به‌روزرسانی شد.' });
+}
+
+export async function deleteServiceArea(req: Request, res: Response) {
+  await adminService.deleteCompanyServiceArea(req.params.id, req.params.areaId);
+  res.status(200).json({ success: true, data: null, message: 'محدوده فعالیت حذف شد.' });
+}
+
+// ---------- Applications (read-only monitoring) ----------
+
+export async function listApplications(req: Request, res: Response) {
+  const { page, pageSize } = parsePagination(req.query as Record<string, unknown>);
+  const query = req.query as Record<string, unknown>;
+
+  const result = await adminService.listApplications({
+    page,
+    pageSize,
+    status: typeof query.status === 'string' ? query.status : undefined,
+    dateFrom: typeof query.dateFrom === 'string' ? query.dateFrom : undefined,
+    dateTo: typeof query.dateTo === 'string' ? query.dateTo : undefined,
+    applicantSearch: typeof query.applicantSearch === 'string' ? query.applicantSearch : undefined,
+    approvedCompanyId: typeof query.approvedCompanyId === 'string' ? query.approvedCompanyId : undefined,
+  });
+
+  res.status(200).json({ success: true, data: result, message: 'لیست درخواست‌ها دریافت شد.' });
+}
