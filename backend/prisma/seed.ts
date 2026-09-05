@@ -1,90 +1,139 @@
-// ===============================================
-// SEED کامل Phase 6 - Drone License System
-// تاریخ: ۱۴۰۴/۰۶/۱۵
-// ===============================================
-
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, UserRole, CompanyStatus } from '@prisma/client';
 import bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
+const SALT_ROUNDS = 10;
+
 async function main() {
-  console.log('🚀 شروع Seed سیستم لایسنس پهپاد...\n');
+  console.log('🌱 Starting database seed...');
 
-  // ====================== ۱. حساب ADMIN ======================
-  const adminEmail = process.env.ADMIN_EMAIL ?? 'admin@drone-license.local';
-  const adminPassword = process.env.ADMIN_PASSWORD ?? 'Admin123!';
-  const adminName = process.env.ADMIN_FULL_NAME ?? 'مدیر سیستم';
+  // --------------------------------------------------
+  // Passwords
+  // --------------------------------------------------
 
-  const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
-  if (!existingAdmin) {
-    const passwordHash = await bcrypt.hash(adminPassword, 10);
+  const adminPassword = 'Admin123!';
+  const companyPassword = 'Company123!';
 
-    await prisma.user.create({
-      data: {
-        email: adminEmail,
-        passwordHash,
-        fullName: adminName,
-        role: 'ADMIN',
-      },
-    });
+  const adminPasswordHash = await bcrypt.hash(adminPassword, SALT_ROUNDS);
 
-    console.log(`✅ حساب ADMIN با موفقیت ساخته شد:`);
-    console.log(`   ایمیل    : ${adminEmail}`);
-    console.log(`   رمز عبور : ${adminPassword}`);
-    console.log(`   نام      : ${adminName}`);
-  } else {
-    console.log(`ℹ️  حساب ADMIN قبلاً وجود دارد. کاری انجام نشد.`);
-  }
+  const companyPasswordHash = await bcrypt.hash(companyPassword, SALT_ROUNDS);
 
-  // ====================== ۲. حساب COMPANY (صاحب سیستم) ======================
-  const companyEmail = process.env.COMPANY_EMAIL ?? 'company@drone-license.local';
-  const companyPassword = process.env.COMPANY_PASSWORD ?? 'Company123!';
+  // --------------------------------------------------
+  // 1. ADMIN USER
+  // --------------------------------------------------
 
-  const existingCompany = await prisma.user.findUnique({ where: { email: companyEmail } });
-  if (!existingCompany) {
-    const passwordHash = await bcrypt.hash(companyPassword, 10);
+  const admin = await prisma.user.upsert({
+    where: {
+      email: 'admin@drone-license.local',
+    },
+    update: {
+      passwordHash: adminPasswordHash,
+      fullName: 'System Administrator',
+      phone: '09120000001',
+      role: UserRole.ADMIN,
+      isActive: true,
+    },
+    create: {
+      email: 'admin@drone-license.local',
+      passwordHash: adminPasswordHash,
+      fullName: 'System Administrator',
+      phone: '09120000001',
+      role: UserRole.ADMIN,
+      isActive: true,
+    },
+  });
 
-    const company = await prisma.company.create({
-      data: {
-        name: 'شرکت نمونه صادرکننده مجوز',
-        registrationNumber: '123456789',
-        nationalId: '0101010101',
-        phone: '09123456789',
-        email: companyEmail,
-        address: 'تهران، خیابان نمونه، پلاک ۱۲۳',
-        description: 'شرکت صادرکننده مجوزهای پرواز پهپادهای حرفه‌ای',
-        status: 'ACTIVE',
-        statusReason: null,
-      },
-    });
+  console.log(`✅ Admin created: ${admin.email}`);
 
-    await prisma.user.create({
-      data: {
-        email: companyEmail,
-        passwordHash,
-        fullName: 'مدیر شرکت نمونه',
-        role: 'COMPANY',
-        companyId: company.id,
-      },
-    });
+  // --------------------------------------------------
+  // 2. COMPANY
+  // --------------------------------------------------
 
-    console.log(`✅ حساب COMPANY با موفقیت ساخته شد:`);
-    console.log(`   ایمیل    : ${companyEmail}`);
-    console.log(`   رمز عبور : ${companyPassword}`);
-    console.log(`   نام شرکت : شرکت نمونه صادرکننده مجوز`);
-  } else {
-    console.log(`ℹ️  حساب COMPANY قبلاً وجود دارد. کاری انجام نشد.`);
-  }
+  const company = await prisma.company.upsert({
+    where: {
+      registrationNumber: 'DRONE-0001',
+    },
+    update: {
+      name: 'Demo Drone Company',
+      nationalId: '14000000001',
+      phone: '02100000000',
+      email: 'company@drone-license.local',
+      address: 'Tehran, Iran',
+      description: 'Demo company for development and testing',
+      status: CompanyStatus.ACTIVE,
+      statusReason: null,
+    },
+    create: {
+      name: 'Demo Drone Company',
+      registrationNumber: 'DRONE-0001',
+      nationalId: '14000000001',
+      phone: '02100000000',
+      email: 'company@drone-license.local',
+      address: 'Tehran, Iran',
+      description: 'Demo company for development and testing',
+      status: CompanyStatus.ACTIVE,
+    },
+  });
 
-  console.log('\n🎉 Seed با موفقیت انجام شد!');
-  console.log('تمامی کاربران و شرکت‌ها آماده تست هستند.');
+  console.log(`✅ Company created: ${company.name}`);
+
+  // --------------------------------------------------
+  // 3. COMPANY USER / MANAGER
+  // --------------------------------------------------
+
+  const companyUser = await prisma.user.upsert({
+    where: {
+      email: 'manager@drone-license.local',
+    },
+    update: {
+      passwordHash: companyPasswordHash,
+      fullName: 'Company Manager',
+      phone: '09120000002',
+      role: UserRole.COMPANY,
+      companyId: company.id,
+      isActive: true,
+    },
+    create: {
+      email: 'manager@drone-license.local',
+      passwordHash: companyPasswordHash,
+      fullName: 'Company Manager',
+      phone: '09120000002',
+      role: UserRole.COMPANY,
+      companyId: company.id,
+      isActive: true,
+    },
+  });
+
+  console.log(`✅ Company user created: ${companyUser.email}`);
+
+  // --------------------------------------------------
+  // Summary
+  // --------------------------------------------------
+
+  console.log('');
+  console.log('========================================');
+  console.log('🎉 DATABASE SEED COMPLETED');
+  console.log('========================================');
+  console.log('');
+  console.log('ADMIN');
+  console.log('Email:    admin@drone-license.local');
+  console.log('Password: Admin123!');
+  console.log('');
+  console.log('COMPANY MANAGER');
+  console.log('Email:    manager@drone-license.local');
+  console.log('Password: Company123l');
+  console.log('');
+  console.log('COMPANY');
+  console.log('Name:     Demo Drone Company');
+  console.log('Status:   ACTIVE');
+  console.log('========================================');
 }
 
 main()
-  .catch((err) => {
-    console.error('❌ خطا در Seed:', err);
-    process.exitCode = 1;
+  .catch((error) => {
+    console.error('❌ Seed failed:', error);
+    process.exit(1);
   })
   .finally(async () => {
     await prisma.$disconnect();

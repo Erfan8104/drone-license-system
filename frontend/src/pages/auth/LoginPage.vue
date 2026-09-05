@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useAuthStore } from '@/stores/auth.store';
-import { LogIn } from 'lucide-vue-next';
+import { Eye, EyeOff, LogIn } from 'lucide-vue-next';
 import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -14,6 +14,7 @@ const form = reactive({
 
 const submitting = ref(false);
 const errorMessage = ref('');
+const showPassword = ref(false);
 
 async function handleSubmit() {
   errorMessage.value = '';
@@ -56,13 +57,25 @@ async function handleSubmit() {
 
         <div>
           <label class="block text-sm mb-1 text-gray-600">رمز عبور</label>
-          <input
-            v-model="form.password"
-            type="password"
-            required
-            class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500"
-            placeholder="••••••••"
-          />
+          <div class="relative">
+            <input
+              v-model="form.password"
+              :type="showPassword ? 'text' : 'password'"
+              required
+              class="w-full rounded-lg border border-gray-300 px-3 py-2 pl-10 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              placeholder="••••••••"
+            />
+            <button
+              type="button"
+              class="absolute left-0 top-0 flex h-full w-10 items-center justify-center text-gray-500 hover:text-gray-700"
+              :aria-label="showPassword ? 'مخفی کردن رمز عبور' : 'نمایش رمز عبور'"
+              :title="showPassword ? 'مخفی کردن رمز عبور' : 'نمایش رمز عبور'"
+              @click="showPassword = !showPassword"
+            >
+              <EyeOff v-if="showPassword" :size="18" />
+              <Eye v-else :size="18" />
+            </button>
+          </div>
         </div>
 
         <p v-if="errorMessage" class="text-sm text-red-600">{{ errorMessage }}</p>

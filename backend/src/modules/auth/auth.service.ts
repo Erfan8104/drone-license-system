@@ -1,3 +1,4 @@
+// backend/src/modules/auth/auth.service.ts
 import bcrypt from 'bcrypt';
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../middlewares/error.middleware';
@@ -62,8 +63,6 @@ export async function registerUser(input: RegisterInput) {
 
   const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
 
-  // نقش ثبت‌نام عمومی همیشه APPLICANT است. نقش‌های EXPERT/ADMIN فقط توسط Admin
-  // در فازهای بعدی قابل تخصیص هستند. ثبت‌نام COMPANY از مسیر جداگانه انجام می‌شود.
   const user = await prisma.user.create({
     data: {
       email: input.email,
@@ -78,8 +77,6 @@ export async function registerUser(input: RegisterInput) {
   return { user: toPublicUser(user), token };
 }
 
-// Phase 5.5: ثبت‌نام شرکت — یک User با نقش COMPANY و یک Company جدید با وضعیت PENDING
-// به‌صورت اتمیک (Transaction) ایجاد می‌شود.
 export async function registerCompany(input: RegisterCompanyInput) {
   const existingUser = await prisma.user.findUnique({ where: { email: input.email } });
   if (existingUser) {
@@ -139,9 +136,12 @@ export async function registerCompany(input: RegisterCompanyInput) {
 }
 
 export async function loginUser(input: LoginInput) {
-  const user = await prisma.user.findUnique({ where: { email: input.email } });
+  const user = await prisma.user.findUnique({
+    where: { email: input.email },
+  });
+
   if (!user) {
-    throw new AppError(401, 'INVALID_CREDENTIALS', 'ایمیل یا رمز عبور اشتباه است.');
+    throw new AppError(401, 'INVALID_CREDENTIALS', 'ایمیل یا پسورد اشتباه است.');
   }
 
   if (!user.isActive) {
@@ -149,14 +149,22 @@ export async function loginUser(input: LoginInput) {
   }
 
   const isMatch = await bcrypt.compare(input.password, user.passwordHash);
+
   if (!isMatch) {
-    throw new AppError(401, 'INVALID_CREDENTIALS', 'ایمیل یا رمز عبور اشتباه است.');
+    throw new AppError(401, 'INVALID_CREDENTIALS', 'ایمیل یا پسورد اشتباه است.');
   }
 
-  const token = signToken({ userId: user.id, role: user.role, companyId: user.companyId });
-  return { user: toPublicUser(user), token };
-}
+  const token = signToken({
+    userId: user.id,
+    role: user.role,
+    companyId: user.companyId,
+  });
 
+  return {
+    user: toPublicUser(user),
+    token,
+  };
+}
 export async function getUserById(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) {

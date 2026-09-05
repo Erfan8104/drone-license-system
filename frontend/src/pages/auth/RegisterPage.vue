@@ -30,9 +30,10 @@ async function handleSubmit() {
     router.push('/');
   } catch (err: any) {
     const details = err?.response?.data?.error?.details;
-    errorMessage.value = Array.isArray(details) && details.length
-      ? details.map((d: any) => d.message).join(' | ')
-      : (err?.response?.data?.error?.message ?? 'ثبت‌نام ناموفق بود.');
+    errorMessage.value =
+      Array.isArray(details) && details.length
+        ? details.map((d: any) => d.message).join(' | ')
+        : (err?.response?.data?.error?.message ?? 'ثبت‌نام ناموفق بود.');
   } finally {
     submitting.value = false;
   }
@@ -72,10 +73,13 @@ async function handleSubmit() {
         </div>
 
         <div>
-          <label class="block text-sm mb-1 text-gray-600">شماره تماس (اختیاری)</label>
+          <label class="block text-sm mb-1 text-gray-600">شماره تماس</label>
           <input
             v-model="form.phone"
             type="tel"
+            required
+            pattern="^09\d{9}$"
+            placeholder="09xxxxxxxxx"
             class="w-full rounded-lg border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500"
           />
         </div>
