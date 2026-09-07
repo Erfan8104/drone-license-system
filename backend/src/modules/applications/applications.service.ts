@@ -99,7 +99,6 @@ export async function listMyApplications(userId: string) {
     where: { userId },
     include: {
       drone: { select: { id: true, model: true, serialNumber: true } },
-      // Phase 5.5: نام شرکت تأییدکننده (در صورت وجود) برای نمایش در لیست
       approvedCompany: { select: { id: true, name: true } },
     },
     orderBy: { createdAt: 'desc' },
@@ -111,7 +110,6 @@ export async function getApplicationById(userId: string, id: string) {
     where: { id, userId },
     include: {
       drone: true,
-      // Phase 5.5: شرکت تأییدکننده (در صورت وجود)
       approvedCompany: { select: { id: true, name: true } },
       flightArea: true,
     },
@@ -133,7 +131,7 @@ export async function createDraft(userId: string, input: DraftInput) {
       droneId: input.droneId,
       activityType: input.activityType as never,
       description: input.description,
-      flightDate: input.flightDate, // اگر در اسکیما نوع فیلد String است نیازی به new Date() نیست
+      flightDate: input.flightDate,
       flightTimeFrom: input.flightTimeFrom,
       flightTimeTo: input.flightTimeTo,
       maxAltitudeM: input.maxAltitudeM,
@@ -181,7 +179,6 @@ export async function submitApplication(userId: string, id: string) {
   });
   throwIfInvalid(errors);
 
-  // Phase 5.5: بدون محدوده پرواز، Geographic Matching امکان‌پذیر نیست؛ Submit را رد کن.
   const flightArea = await prisma.flightArea.findUnique({ where: { applicationId: id } });
   if (!flightArea) {
     throw new AppError(
@@ -198,7 +195,6 @@ export async function submitApplication(userId: string, id: string) {
     },
   });
 
-  // Phase 5.5: بلافاصله پس از Submit، شرکت‌های واجد شرایط پیدا و Dispatch ایجاد می‌شود.
   await dispatchApplication(application.id, flightArea.geometry);
 
   return getApplicationById(userId, application.id);

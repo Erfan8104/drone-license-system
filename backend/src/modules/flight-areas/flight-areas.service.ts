@@ -8,9 +8,9 @@ export interface FlightAreaInput {
 }
 
 // بررسی این‌که درخواست متعلق به همان متقاضی است (بدون شرط وضعیت — برای GET کافی است)
-async function assertApplicationOwnership(applicantId: string, applicationId: string) {
+async function assertApplicationOwnership(userId: string, applicationId: string) {
   const application = await prisma.licenseApplication.findFirst({
-    where: { id: applicationId, applicantId },
+    where: { id: applicationId, userId },
   });
   if (!application) {
     throw new AppError(404, 'APPLICATION_NOT_FOUND', 'درخواست یافت نشد.');
@@ -20,8 +20,8 @@ async function assertApplicationOwnership(applicantId: string, applicationId: st
 
 // اطمینان از این‌که درخواست متعلق به همان متقاضی است و قابل ویرایش است
 // (طبق Workflow: فقط قبل از ارسال نهایی می‌توان محدوده را تغییر داد).
-async function assertApplicationEditable(applicantId: string, applicationId: string) {
-  const application = await assertApplicationOwnership(applicantId, applicationId);
+async function assertApplicationEditable(userId: string, applicationId: string) {
+  const application = await assertApplicationOwnership(userId, applicationId);
   if (!['DRAFT', 'NEEDS_CORRECTION'].includes(application.status)) {
     throw new AppError(
       422,
@@ -32,17 +32,17 @@ async function assertApplicationEditable(applicantId: string, applicationId: str
   return application;
 }
 
-export async function getFlightArea(applicantId: string, applicationId: string) {
-  await assertApplicationOwnership(applicantId, applicationId);
+export async function getFlightArea(userId: string, applicationId: string) {
+  await assertApplicationOwnership(userId, applicationId);
   return prisma.flightArea.findUnique({ where: { applicationId } });
 }
 
 export async function upsertFlightArea(
-  applicantId: string,
+  userId: string,
   applicationId: string,
   input: FlightAreaInput,
 ) {
-  await assertApplicationEditable(applicantId, applicationId);
+  await assertApplicationEditable(userId, applicationId);
 
   return prisma.flightArea.upsert({
     where: { applicationId },
@@ -60,12 +60,16 @@ export async function upsertFlightArea(
   });
 }
 
-export async function deleteFlightArea(applicantId: string, applicationId: string) {
-  await assertApplicationEditable(applicantId, applicationId);
+export async function deleteFlightArea(userId: string, applicationId: string) {
+  await assertApplicationEditable(userId, applicationId);
 
   const existing = await prisma.flightArea.findUnique({ where: { applicationId } });
   if (!existing) {
-    throw new AppError(404, 'FLIGHT_AREA_NOT_FOUND', 'محدوده پروازی برای این درخواست ثبت نشده است.');
+    throw new AppError(
+      404,
+      'FLIGHT_AREA_NOT_FOUND',
+      'محدوده پروازی برای این درخواست ثبت نشده است.',
+    );
   }
 
   await prisma.flightArea.delete({ where: { applicationId } });
