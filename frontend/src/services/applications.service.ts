@@ -1,6 +1,7 @@
 import api from './api';
 import type { ApiSuccess } from '@/types/api';
 import type { ActivityType, LicenseApplication } from '@/types/application';
+import type { GeoJsonPolygon } from '@/types/flightArea';
 
 export interface ApplicationDraftInput {
   droneId?: string;
@@ -10,6 +11,14 @@ export interface ApplicationDraftInput {
   flightTimeFrom?: string;
   flightTimeTo?: string;
   maxAltitudeM?: number;
+  applicantCity?: string;
+  applicantPostalCode?: string;
+  applicantAddress?: string;
+  flightArea?: {
+    geometry: GeoJsonPolygon;
+    centerLat: number;
+    centerLng: number;
+  };
 }
 
 export async function listApplications(): Promise<LicenseApplication[]> {
@@ -23,7 +32,10 @@ export async function getApplication(id: string): Promise<LicenseApplication> {
 }
 
 export async function createApplication(input: ApplicationDraftInput): Promise<LicenseApplication> {
-  const res = await api.post<ApiSuccess<{ application: LicenseApplication }>>('/applications', input);
+  const res = await api.post<ApiSuccess<{ application: LicenseApplication }>>(
+    '/applications',
+    input,
+  );
   return res.data.data.application;
 }
 

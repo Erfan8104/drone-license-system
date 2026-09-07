@@ -2,6 +2,7 @@ import { prisma } from '../../config/prisma';
 import { AppError } from '../../middlewares/error.middleware';
 import { throwIfInvalid, validateSubmitReadiness } from './applications.validation';
 import { dispatchApplication } from './dispatch.service';
+import { ActivityType } from '@prisma/client';
 
 export interface DraftInput {
   droneId?: string;
@@ -13,19 +14,72 @@ export interface DraftInput {
   maxAltitudeM?: number;
 }
 
+export interface CreateApplicationInput {
+  userId: string;
+  droneId: string;
+  activityType: ActivityType;
+  flightDate: string;
+  flightTimeFrom: string;
+  flightTimeTo: string;
+  maxAltitudeM: number;
+  description?: string;
+  applicantCity?: string;
+  applicantPostalCode?: string;
+  applicantAddress?: string;
+  flightArea?: {
+    geometry: any;
+    centerLat: number;
+    centerLng: number;
+  };
+}
+
 // اطمینان از این‌که پهپاد متعلق به همان متقاضی است.
-async function assertDroneOwnership(applicantId: string, droneId: string) {
-  const drone = await prisma.drone.findFirst({ where: { id: droneId, ownerId: applicantId } });
+async function assertDroneOwnership(userId: string, droneId: string) {
+  const drone = await prisma.drone.findFirst({ where: { id: droneId, ownerId: userId } });
   if (!drone) {
     throw new AppError(404, 'DRONE_NOT_FOUND', 'پهپاد یافت نشد یا متعلق به شما نیست.');
   }
   return drone;
 }
 
+export async function createLicenseApplication(data: CreateApplicationInput) {
+  return await prisma.$transaction(async (tx) => {
+    const application = await tx.licenseApplication.create({
+      data: {
+        userId: data.userId,
+        droneId: data.droneId,
+        activityType: data.activityType as never,
+        flightDate: data.flightDate,
+        flightTimeFrom: data.flightTimeFrom,
+        flightTimeTo: data.flightTimeTo,
+        maxAltitudeM: data.maxAltitudeM ?? 120,
+        description: data.description,
+        applicantCity: data.applicantCity,
+        applicantPostalCode: data.applicantPostalCode,
+        applicantAddress: data.applicantAddress,
+        status: 'SUBMITTED',
+      },
+    });
+
+    if (data.flightArea) {
+      await tx.flightArea.create({
+        data: {
+          applicationId: application.id,
+          geometry: data.flightArea.geometry,
+          centerLat: data.flightArea.centerLat,
+          centerLng: data.flightArea.centerLng,
+        },
+      });
+    }
+
+    return application;
+  });
+}
+
 // فقط درخواست‌های DRAFT یا NEEDS_CORRECTION قابل ویرایش هستند.
-async function assertEditable(applicantId: string, applicationId: string) {
+async function assertEditable(userId: string, applicationId: string) {
   const application = await prisma.licenseApplication.findFirst({
-    where: { id: applicationId, applicantId },
+    where: { id: applicationId, userId },
   });
   if (!application) {
     throw new AppError(404, 'APPLICATION_NOT_FOUND', 'درخواست یافت نشد.');
@@ -40,9 +94,9 @@ async function assertEditable(applicantId: string, applicationId: string) {
   return application;
 }
 
-export async function listMyApplications(applicantId: string) {
+export async function listMyApplications(userId: string) {
   return prisma.licenseApplication.findMany({
-    where: { applicantId },
+    where: { userId },
     include: {
       drone: { select: { id: true, model: true, serialNumber: true } },
       // Phase 5.5: نام شرکت تأییدکننده (در صورت وجود) برای نمایش در لیست
@@ -52,13 +106,14 @@ export async function listMyApplications(applicantId: string) {
   });
 }
 
-export async function getApplicationById(applicantId: string, id: string) {
+export async function getApplicationById(userId: string, id: string) {
   const application = await prisma.licenseApplication.findFirst({
-    where: { id, applicantId },
+    where: { id, userId },
     include: {
       drone: true,
       // Phase 5.5: شرکت تأییدکننده (در صورت وجود)
       approvedCompany: { select: { id: true, name: true } },
+      flightArea: true,
     },
   });
   if (!application) {
@@ -67,18 +122,18 @@ export async function getApplicationById(applicantId: string, id: string) {
   return application;
 }
 
-export async function createDraft(applicantId: string, input: DraftInput) {
+export async function createDraft(userId: string, input: DraftInput) {
   if (input.droneId) {
-    await assertDroneOwnership(applicantId, input.droneId);
+    await assertDroneOwnership(userId, input.droneId);
   }
 
   return prisma.licenseApplication.create({
     data: {
-      applicantId,
+      userId,
       droneId: input.droneId,
       activityType: input.activityType as never,
       description: input.description,
-      flightDate: input.flightDate ? new Date(input.flightDate) : undefined,
+      flightDate: input.flightDate, // اگر در اسکیما نوع فیلد String است نیازی به new Date() نیست
       flightTimeFrom: input.flightTimeFrom,
       flightTimeTo: input.flightTimeTo,
       maxAltitudeM: input.maxAltitudeM,
@@ -87,22 +142,20 @@ export async function createDraft(applicantId: string, input: DraftInput) {
   });
 }
 
-export async function updateDraft(applicantId: string, id: string, input: DraftInput) {
-  const application = await assertEditable(applicantId, id);
+export async function updateDraft(userId: string, id: string, input: DraftInput) {
+  const application = await assertEditable(userId, id);
 
   if (input.droneId) {
-    await assertDroneOwnership(applicantId, input.droneId);
+    await assertDroneOwnership(userId, input.droneId);
   }
 
-  // اگر درخواستی که نیاز به اصلاح داشت دوباره ویرایش شود، به DRAFT برنمی‌گردد؛
-  // فقط با submit مجدد به SUBMITTED می‌رود (طبق Workflow فاز ۸).
   return prisma.licenseApplication.update({
     where: { id: application.id },
     data: {
       droneId: input.droneId,
       activityType: input.activityType as never,
       description: input.description,
-      flightDate: input.flightDate ? new Date(input.flightDate) : undefined,
+      flightDate: input.flightDate,
       flightTimeFrom: input.flightTimeFrom,
       flightTimeTo: input.flightTimeTo,
       maxAltitudeM: input.maxAltitudeM,
@@ -110,13 +163,13 @@ export async function updateDraft(applicantId: string, id: string, input: DraftI
   });
 }
 
-export async function deleteDraft(applicantId: string, id: string) {
-  const application = await assertEditable(applicantId, id);
+export async function deleteDraft(userId: string, id: string) {
+  const application = await assertEditable(userId, id);
   await prisma.licenseApplication.delete({ where: { id: application.id } });
 }
 
-export async function submitApplication(applicantId: string, id: string) {
-  const application = await assertEditable(applicantId, id);
+export async function submitApplication(userId: string, id: string) {
+  const application = await assertEditable(userId, id);
 
   const errors = validateSubmitReadiness({
     droneId: application.droneId,
@@ -142,12 +195,11 @@ export async function submitApplication(applicantId: string, id: string) {
     where: { id: application.id },
     data: {
       status: 'SUBMITTED',
-      submittedAt: new Date(),
     },
   });
 
   // Phase 5.5: بلافاصله پس از Submit، شرکت‌های واجد شرایط پیدا و Dispatch ایجاد می‌شود.
   await dispatchApplication(application.id, flightArea.geometry);
 
-  return getApplicationById(applicantId, application.id);
+  return getApplicationById(userId, application.id);
 }

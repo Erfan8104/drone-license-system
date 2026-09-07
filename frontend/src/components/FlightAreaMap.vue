@@ -41,8 +41,7 @@ function vertexIcon(): L.DivIcon {
   return L.divIcon({
     className: 'flight-area-vertex-icon',
     iconSize: [16, 16],
-    html:
-      '<div style="width:16px;height:16px;border-radius:50%;background:#ffffff;border:3px solid #1d4ed8;box-shadow:0 1px 3px rgba(0,0,0,.4);cursor:grab;"></div>',
+    html: '<div style="width:16px;height:16px;border-radius:50%;background:#ffffff;border:3px solid #1d4ed8;box-shadow:0 1px 3px rgba(0,0,0,.4);cursor:grab;"></div>',
   });
 }
 
@@ -289,7 +288,11 @@ watch(
         type="button"
         @click="toggleEditing"
         class="text-sm px-3 py-1.5 rounded-lg transition"
-        :class="isEditing ? 'bg-amber-600 hover:bg-amber-700 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'"
+        :class="
+          isEditing
+            ? 'bg-amber-600 hover:bg-amber-700 text-white'
+            : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+        "
       >
         {{ isEditing ? 'پایان ویرایش' : 'ویرایش محدوده' }}
       </button>
@@ -310,6 +313,10 @@ watch(
       </span>
     </div>
 
-    <div ref="mapContainer" class="w-full h-96 rounded-lg border border-gray-200" style="direction: ltr"></div>
+    <div
+      ref="mapContainer"
+      class="w-full h-96 rounded-lg border border-gray-200"
+      style="direction: ltr"
+    ></div>
   </div>
 </template>

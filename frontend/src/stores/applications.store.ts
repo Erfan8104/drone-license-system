@@ -1,12 +1,32 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import * as applicationsService from '@/services/applications.service';
-import type { LicenseApplication } from '@/types/application';
+import type { ActivityType, LicenseApplication } from '@/types/application';
+import type { GeoJsonPolygon } from '@/types/flightArea';
 
 export const useApplicationsStore = defineStore('applications', () => {
   const applications = ref<LicenseApplication[]>([]);
   const loading = ref(false);
   const error = ref<string | null>(null);
+
+  // Form & Wizard State
+  const currentStep = ref<number>(1);
+  const currentApplicationId = ref<string | null>(null);
+
+  const selectedDroneId = ref<string>('');
+  const activityType = ref<ActivityType | ''>('');
+  const flightDate = ref<string>('');
+  const flightTimeFrom = ref<string>('');
+  const flightTimeTo = ref<string>('');
+  const maxAltitudeM = ref<number>(120);
+  const description = ref<string>('');
+
+  const applicantCity = ref<string>('');
+  const applicantPostalCode = ref<string>('');
+  const applicantAddress = ref<string>('');
+
+  const flightArea = ref<GeoJsonPolygon | null>(null);
+  const flightAreaCenter = ref<{ lat: number; lng: number }>({ lat: 35.6892, lng: 51.389 });
 
   async function fetchApplications() {
     loading.value = true;
@@ -20,10 +40,77 @@ export const useApplicationsStore = defineStore('applications', () => {
     }
   }
 
+  async function saveProgress() {
+    const payload = {
+      droneId: selectedDroneId.value || undefined,
+      activityType: (activityType.value as ActivityType) || undefined,
+      flightDate: flightDate.value || undefined,
+      flightTimeFrom: flightTimeFrom.value || undefined,
+      flightTimeTo: flightTimeTo.value || undefined,
+      maxAltitudeM: maxAltitudeM.value,
+      description: description.value,
+      applicantCity: applicantCity.value,
+      applicantPostalCode: applicantPostalCode.value,
+      applicantAddress: applicantAddress.value,
+      flightArea: flightArea.value
+        ? {
+            geometry: flightArea.value,
+            centerLat: flightAreaCenter.value.lat,
+            centerLng: flightAreaCenter.value.lng,
+          }
+        : undefined,
+    };
+
+    if (!currentApplicationId.value) {
+      const created = await applicationsService.createApplication(payload);
+      currentApplicationId.value = created.id;
+      return created;
+    } else {
+      return await applicationsService.updateApplication(currentApplicationId.value, payload);
+    }
+  }
+
+  async function submitCurrentApplication() {
+    if (!currentApplicationId.value) {
+      await saveProgress();
+    }
+    if (!currentApplicationId.value) return;
+
+    loading.value = true;
+    try {
+      await saveProgress();
+      return await applicationsService.submitApplication(currentApplicationId.value);
+    } finally {
+      loading.value = false;
+    }
+  }
+
   async function removeApplication(id: string) {
     await applicationsService.deleteApplication(id);
     applications.value = applications.value.filter((a) => a.id !== id);
   }
 
-  return { applications, loading, error, fetchApplications, removeApplication };
+  return {
+    applications,
+    loading,
+    error,
+    currentStep,
+    currentApplicationId,
+    selectedDroneId,
+    activityType,
+    flightDate,
+    flightTimeFrom,
+    flightTimeTo,
+    maxAltitudeM,
+    description,
+    applicantCity,
+    applicantPostalCode,
+    applicantAddress,
+    flightArea,
+    flightAreaCenter,
+    fetchApplications,
+    saveProgress,
+    submitCurrentApplication,
+    removeApplication,
+  };
 });

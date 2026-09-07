@@ -135,34 +135,43 @@ model Drone {
   @@map("drones")
 }
 
-// Phase 4 — درخواست مجوز پرواز
 model LicenseApplication {
-  id             String            @id @default(uuid())
-  applicantId    String
-  applicant      User              @relation(fields: [applicantId], references: [id], onDelete: Cascade)
-  droneId        String?
-  drone          Drone?            @relation(fields: [droneId], references: [id])
+  id      String @id @default(uuid())
+  userId  String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  droneId String
+  drone   Drone  @relation(fields: [droneId], references: [id])
+
+  // وضعیت درخواست
+  status ApplicationStatus @default(DRAFT)
+
+  // فیلدهای اطلاعات پرواز
   activityType   ActivityType?
-  status         ApplicationStatus @default(DRAFT)
-  description    String?
-  flightDate     DateTime?
+  flightDate     String?
   flightTimeFrom String?
   flightTimeTo   String?
-  maxAltitudeM   Int?
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
-  submittedAt    DateTime?
+  maxAltitudeM   Int?          @default(120)
+  description    String?       @db.VarChar(2000)
 
+  // اطلاعات تکمیلی متقاضی
+  applicantCity       String?
+  applicantPostalCode String?
+  applicantAddress    String?
+
+  // روابط معکوس (برای رفع خطای Relation)
   flightArea FlightArea?
+  dispatches ApplicationDispatch[]
 
-  // Phase 5.5: شرکت‌های واجد شرایطی که درخواست به آن‌ها Dispatch شده + شرکت تأییدکننده نهایی
-  dispatches        ApplicationDispatch[]
+  // شرکتی که درخواست را نهایی/تایید کرده است
   approvedCompanyId String?
-  approvedCompany   Company?              @relation("ApprovedCompanyApplications", fields: [approvedCompanyId], references: [id])
+  approvedCompany   Company? @relation("ApprovedCompanyApplications", fields: [approvedCompanyId], references: [id], onDelete: SetNull)
 
-  @@index([applicantId])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([droneId])
   @@index([status])
-  @@index([approvedCompanyId])
   @@map("license_applications")
 }
 
@@ -249,14 +258,14 @@ model ApplicationDispatch {
 
 // Phase 6 — Audit Log ساده برای رویدادهای مهم مدیریتی (Admin/Company Actions)
 model AuditLog {
-  id           String   @id @default(uuid())
-  actorUserId  String?
-  actor        User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
-  action       String
-  entityType   String
-  entityId     String
-  metadata     Json?
-  createdAt    DateTime @default(now())
+  id          String   @id @default(uuid())
+  actorUserId String?
+  actor       User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  action      String
+  entityType  String
+  entityId    String
+  metadata    Json?
+  createdAt   DateTime @default(now())
 
   @@index([actorUserId])
   @@index([entityType, entityId])

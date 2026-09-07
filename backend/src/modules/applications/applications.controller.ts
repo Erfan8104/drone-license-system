@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import * as applicationsService from './applications.service';
 import { throwIfInvalid, validateDraftInput } from './applications.validation';
+import { createLicenseApplication } from './applications.service';
 
 export async function listApplications(req: Request, res: Response) {
   const applicantId = req.user!.userId;
@@ -11,6 +12,32 @@ export async function listApplications(req: Request, res: Response) {
     data: { items: applications },
     message: 'لیست درخواست‌ها دریافت شد.',
   });
+}
+export async function submitApplicationHandler(req: Request, res: Response) {
+  try {
+    // فرض بر این است که شناسه کاربر از طریق توکن احراز هویت (Middleware) تزریق شده است
+    const userId = (req as any).user.id;
+
+    const applicationData = {
+      userId,
+      ...req.body,
+    };
+
+    const newApplication = await createLicenseApplication(applicationData);
+
+    return res.status(201).json({
+      success: true,
+      message: 'درخواست مجوز پرواز با موفقیت ثبت شد.',
+      data: newApplication,
+    });
+  } catch (error: any) {
+    console.error('Error submitting application:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'خطایی در ثبت درخواست رخ داد.',
+      error: error.message,
+    });
+  }
 }
 
 export async function getApplication(req: Request, res: Response) {

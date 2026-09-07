@@ -1,0 +1,430 @@
+import { computed, reactive, ref } from 'vue';
+
+export interface ApplicationWizardForm {
+  droneId: string;
+  activityType: string;
+  description: string;
+  flightDate: string;
+  flightTimeFrom: string;
+  flightTimeTo: string;
+  maxAltitudeM: number;
+}
+
+export interface WizardStep {
+  id: number;
+  title: string;
+  description?: string;
+}
+
+export interface WizardValidation {
+  valid: boolean;
+  message: string;
+}
+
+export interface WizardValidationContext {
+  flightArea?: unknown | null;
+  confirmed?: boolean;
+}
+
+const DEFAULT_STEPS: WizardStep[] = [
+  {
+    id: 1,
+    title: 'اطلاعات متقاضی',
+    description: 'مشخصات متقاضی',
+  },
+  {
+    id: 2,
+    title: 'مدارک',
+    description: 'مدارک مورد نیاز',
+  },
+  {
+    id: 3,
+    title: 'مشخصات پهپاد',
+    description: 'اطلاعات پهپاد',
+  },
+  {
+    id: 4,
+    title: 'محدوده پرواز',
+    description: 'تعیین محدوده',
+  },
+  {
+    id: 5,
+    title: 'اطلاعات پرواز',
+    description: 'جزئیات پرواز',
+  },
+  {
+    id: 6,
+    title: 'بررسی و ارسال',
+    description: 'تأیید نهایی',
+  },
+];
+
+export function useApplicationWizard(
+  initialForm?: Partial<ApplicationWizardForm>,
+  customSteps?: WizardStep[],
+) {
+  const steps = customSteps?.length ? customSteps : DEFAULT_STEPS;
+
+  const currentStep = ref(1);
+
+  const form = reactive<ApplicationWizardForm>({
+    droneId: '',
+    activityType: '',
+    description: '',
+    flightDate: '',
+    flightTimeFrom: '',
+    flightTimeTo: '',
+    maxAltitudeM: 100,
+    ...initialForm,
+  });
+
+  const errors = reactive<Record<string, string>>({});
+
+  /* ---------------------------------------------------------------------- */
+  /* Errors                                                                 */
+  /* ---------------------------------------------------------------------- */
+
+  function clearErrors() {
+    Object.keys(errors).forEach((key) => {
+      delete errors[key];
+    });
+  }
+
+  function setError(field: string, message: string) {
+    errors[field] = message;
+  }
+
+  function clearError(field: string) {
+    delete errors[field];
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Validation                                                             */
+  /* ---------------------------------------------------------------------- */
+
+  function validateApplicantStep(): WizardValidation {
+    return {
+      valid: true,
+      message: '',
+    };
+  }
+
+  function validateDocumentsStep(): WizardValidation {
+    return {
+      valid: true,
+      message: '',
+    };
+  }
+
+  function validateDroneStep(): WizardValidation {
+    clearError('droneId');
+
+    if (!form.droneId) {
+      const message = 'لطفاً پهپاد مورد نظر را انتخاب کنید.';
+
+      setError('droneId', message);
+
+      return {
+        valid: false,
+        message,
+      };
+    }
+
+    return {
+      valid: true,
+      message: '',
+    };
+  }
+
+  function validateFlightAreaStep(context?: WizardValidationContext): WizardValidation {
+    if (!context?.flightArea) {
+      return {
+        valid: false,
+        message: 'برای ادامه باید محدوده پرواز را روی نقشه مشخص کنید.',
+      };
+    }
+
+    return {
+      valid: true,
+      message: '',
+    };
+  }
+
+  function validateFlightStep(): WizardValidation {
+    clearError('activityType');
+    clearError('flightDate');
+    clearError('flightTimeFrom');
+    clearError('flightTimeTo');
+    clearError('maxAltitudeM');
+
+    if (!form.activityType) {
+      const message = 'لطفاً نوع فعالیت را انتخاب کنید.';
+
+      setError('activityType', message);
+
+      return {
+        valid: false,
+        message,
+      };
+    }
+
+    if (!form.flightDate) {
+      const message = 'لطفاً تاریخ پرواز را وارد کنید.';
+
+      setError('flightDate', message);
+
+      return {
+        valid: false,
+        message,
+      };
+    }
+
+    if (!form.flightTimeFrom) {
+      const message = 'لطفاً زمان شروع پرواز را وارد کنید.';
+
+      setError('flightTimeFrom', message);
+
+      return {
+        valid: false,
+        message,
+      };
+    }
+
+    if (!form.flightTimeTo) {
+      const message = 'لطفاً زمان پایان پرواز را وارد کنید.';
+
+      setError('flightTimeTo', message);
+
+      return {
+        valid: false,
+        message,
+      };
+    }
+
+    if (form.flightTimeFrom && form.flightTimeTo && form.flightTimeFrom >= form.flightTimeTo) {
+      const message = 'زمان پایان باید بعد از زمان شروع باشد.';
+
+      setError('flightTimeTo', message);
+
+      return {
+        valid: false,
+        message,
+      };
+    }
+
+    if (!form.maxAltitudeM || form.maxAltitudeM <= 0) {
+      const message = 'حداکثر ارتفاع باید بیشتر از صفر باشد.';
+
+      setError('maxAltitudeM', message);
+
+      return {
+        valid: false,
+        message,
+      };
+    }
+
+    if (form.maxAltitudeM > 120) {
+      const message = 'حداکثر ارتفاع نمی‌تواند بیشتر از ۱۲۰ متر باشد.';
+
+      setError('maxAltitudeM', message);
+
+      return {
+        valid: false,
+        message,
+      };
+    }
+
+    return {
+      valid: true,
+      message: '',
+    };
+  }
+
+  function validateReviewStep(context?: WizardValidationContext): WizardValidation {
+    if (!context?.confirmed) {
+      return {
+        valid: false,
+        message: 'لطفاً اطلاعات درخواست را بررسی و تأیید کنید.',
+      };
+    }
+
+    return {
+      valid: true,
+      message: '',
+    };
+  }
+
+  function validateStep(
+    step = currentStep.value,
+    context?: WizardValidationContext,
+  ): WizardValidation {
+    clearErrors();
+
+    switch (step) {
+      case 1:
+        return validateApplicantStep();
+
+      case 2:
+        return validateDocumentsStep();
+
+      case 3:
+        return validateDroneStep();
+
+      case 4:
+        return validateFlightAreaStep(context);
+
+      case 5:
+        return validateFlightStep();
+
+      case 6:
+        return validateReviewStep(context);
+
+      default:
+        return {
+          valid: true,
+          message: '',
+        };
+    }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Navigation                                                             */
+  /* ---------------------------------------------------------------------- */
+
+  function canGoToStep(step: number): boolean {
+    return step >= 1 && step <= steps.length;
+  }
+
+  function goToStep(step: number, context?: WizardValidationContext): boolean {
+    if (!canGoToStep(step)) {
+      return false;
+    }
+
+    if (step > currentStep.value) {
+      const validation = validateStep(currentStep.value, context);
+
+      if (!validation.valid) {
+        return false;
+      }
+    }
+
+    currentStep.value = step;
+
+    clearErrors();
+
+    return true;
+  }
+
+  function nextStep(context?: WizardValidationContext): boolean {
+    if (isLastStep.value) {
+      return false;
+    }
+
+    const validation = validateStep(currentStep.value, context);
+
+    if (!validation.valid) {
+      return false;
+    }
+
+    currentStep.value += 1;
+
+    clearErrors();
+
+    return true;
+  }
+
+  function previousStep(): boolean {
+    if (isFirstStep.value) {
+      return false;
+    }
+
+    currentStep.value -= 1;
+
+    clearErrors();
+
+    return true;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Form                                                                   */
+  /* ---------------------------------------------------------------------- */
+
+  function loadForm(newForm: Partial<ApplicationWizardForm>) {
+    Object.assign(form, newForm);
+
+    clearErrors();
+  }
+
+  function resetWizard(newForm?: Partial<ApplicationWizardForm>) {
+    currentStep.value = 1;
+
+    form.droneId = newForm?.droneId ?? '';
+
+    form.activityType = newForm?.activityType ?? '';
+
+    form.description = newForm?.description ?? '';
+
+    form.flightDate = newForm?.flightDate ?? '';
+
+    form.flightTimeFrom = newForm?.flightTimeFrom ?? '';
+
+    form.flightTimeTo = newForm?.flightTimeTo ?? '';
+
+    form.maxAltitudeM = newForm?.maxAltitudeM ?? 100;
+
+    clearErrors();
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Computed                                                               */
+  /* ---------------------------------------------------------------------- */
+
+  const isFirstStep = computed(() => currentStep.value === 1);
+
+  const isLastStep = computed(() => currentStep.value === steps.length);
+
+  const progress = computed(() => {
+    if (steps.length <= 1) {
+      return 100;
+    }
+
+    return Math.round(((currentStep.value - 1) / (steps.length - 1)) * 100);
+  });
+
+  const currentStepInfo = computed(() => steps.find((step) => step.id === currentStep.value));
+
+  return {
+    steps,
+
+    currentStep,
+    currentStepInfo,
+
+    form,
+    errors,
+
+    isFirstStep,
+    isLastStep,
+    progress,
+
+    validateStep,
+
+    validateApplicantStep,
+    validateDocumentsStep,
+    validateDroneStep,
+    validateFlightAreaStep,
+    validateFlightStep,
+    validateReviewStep,
+
+    canGoToStep,
+    goToStep,
+    nextStep,
+    previousStep,
+
+    setError,
+    clearError,
+    clearErrors,
+
+    resetWizard,
+    loadForm,
+  };
+}
