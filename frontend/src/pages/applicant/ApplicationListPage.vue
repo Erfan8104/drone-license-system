@@ -2,15 +2,71 @@
 import ApplicationStatusBadge from '@/components/ApplicationStatusBadge.vue';
 import ApplicantLayout from '@/layouts/ApplicantLayout.vue';
 import { useApplicationsStore } from '@/stores/applications.store';
+import * as usersService from '@/services/users.service';
 import { ACTIVITY_TYPE_LABELS } from '@/types/application';
 import { FilePlus, Trash2 } from 'lucide-vue-next';
-import { onMounted } from 'vue';
+import { onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 const applicationsStore = useApplicationsStore();
+const router = useRouter();
+
+const checkingProfile = ref(false);
+const showIncompleteProfileAlert = ref(false);
 
 onMounted(() => {
   applicationsStore.fetchApplications();
 });
+
+/**
+ * بررسی می‌کند که پروفایل متقاضی تکمیل شده باشد.
+ * فیلدهای الزامی برای شروع یک درخواست جدید:
+ * کد ملی، شهر، آدرس و کد پستی.
+ */
+function isProfileComplete(
+  profile: {
+    nationalId?: string | null;
+    city?: string | null;
+    address?: string | null;
+    postalCode?: string | null;
+  } | null,
+): boolean {
+  if (!profile) return false;
+
+  return (
+    !!profile.nationalId?.trim() &&
+    !!profile.city?.trim() &&
+    !!profile.address?.trim() &&
+    !!profile.postalCode?.trim()
+  );
+}
+
+async function handleNewApplication() {
+  if (checkingProfile.value) return;
+
+  checkingProfile.value = true;
+  showIncompleteProfileAlert.value = false;
+
+  try {
+    const data = await usersService.getMyProfile();
+
+    if (isProfileComplete(data.profile)) {
+      router.push('/applications/new');
+    } else {
+      showIncompleteProfileAlert.value = true;
+    }
+  } catch {
+    // در صورت بروز خطا در دریافت پروفایل، به کاربر اجازه می‌دهیم
+    // مستقیماً وارد فرم شود؛ اعتبارسنجی نهایی سمت سرور هم انجام می‌شود.
+    router.push('/applications/new');
+  } finally {
+    checkingProfile.value = false;
+  }
+}
+
+function goToProfile() {
+  router.push('/profile');
+}
 
 async function handleDelete(id: string) {
   if (!confirm('آیا از حذف این درخواست مطمئن هستید؟')) return;
@@ -27,18 +83,48 @@ function formatDate(value: string | null) {
   <ApplicantLayout>
     <div class="flex items-center justify-between mb-6">
       <h1 class="text-xl font-bold text-gray-800">درخواست‌های مجوز</h1>
-      <RouterLink
-        to="/applications/new"
-        class="flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg px-4 py-2 text-sm font-medium transition"
+
+      <button
+        type="button"
+        :disabled="checkingProfile"
+        @click="handleNewApplication"
+        class="flex items-center gap-2 bg-primary-600 hover:bg-primary-700 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-lg px-4 py-2 text-sm font-medium transition"
       >
         <FilePlus :size="18" />
-        درخواست جدید
-      </RouterLink>
+        {{ checkingProfile ? 'در حال بررسی...' : 'درخواست جدید' }}
+      </button>
+    </div>
+
+    <!-- هشدار تکمیل‌نبودن پروفایل -->
+    <div
+      v-if="showIncompleteProfileAlert"
+      class="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
+    >
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="font-semibold">پروفایل شما تکمیل نشده است</p>
+          <p class="mt-1 text-xs leading-6 text-amber-700">
+            برای ثبت درخواست جدید، ابتدا باید کد ملی، شهر، آدرس و کد پستی خود را در بخش پروفایل
+            تکمیل کنید.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          @click="goToProfile"
+          class="shrink-0 rounded-lg bg-amber-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-amber-700"
+        >
+          تکمیل پروفایل
+        </button>
+      </div>
     </div>
 
     <div v-if="applicationsStore.loading" class="text-gray-500 text-sm">در حال بارگذاری...</div>
 
-    <div v-else-if="applicationsStore.applications.length === 0" class="bg-white rounded-xl shadow p-10 text-center text-gray-400">
+    <div
+      v-else-if="applicationsStore.applications.length === 0"
+      class="bg-white rounded-xl shadow p-10 text-center text-gray-400"
+    >
       هنوز هیچ درخواستی ثبت نکرده‌اید.
     </div>
 

@@ -21,9 +21,16 @@ export interface WizardValidation {
   message: string;
 }
 
+export interface WizardValidationDocument {
+  id?: string;
+  required?: boolean;
+  uploaded?: boolean;
+}
+
 export interface WizardValidationContext {
   flightArea?: unknown | null;
   confirmed?: boolean;
+  documents?: WizardValidationDocument[];
 }
 
 const DEFAULT_STEPS: WizardStep[] = [
@@ -109,7 +116,26 @@ export function useApplicationWizard(
     };
   }
 
-  function validateDocumentsStep(): WizardValidation {
+  function validateDocumentsStep(context?: WizardValidationContext): WizardValidation {
+    const documents = context?.documents ?? [];
+
+    const missingRequired = documents.some(
+      (document) => document.required !== false && !document.uploaded,
+    );
+
+    if (missingRequired) {
+      const message = 'برای ادامه باید تمام مدارک الزامی را بارگذاری کنید.';
+
+      setError('documents', message);
+
+      return {
+        valid: false,
+        message,
+      };
+    }
+
+    clearError('documents');
+
     return {
       valid: true,
       message: '',
@@ -265,7 +291,7 @@ export function useApplicationWizard(
         return validateApplicantStep();
 
       case 2:
-        return validateDocumentsStep();
+        return validateDocumentsStep(context);
 
       case 3:
         return validateDroneStep();

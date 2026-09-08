@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useRouter } from 'vue-router';
 
 const props = withDefaults(
   defineProps<{
@@ -7,14 +8,12 @@ const props = withDefaults(
     totalSteps: number;
     canContinue?: boolean;
     canSubmit?: boolean;
-    loading?: boolean;
     submitting?: boolean;
     readOnly?: boolean;
   }>(),
   {
     canContinue: true,
     canSubmit: false,
-    loading: false,
     submitting: false,
     readOnly: false,
   },
@@ -24,14 +23,15 @@ const emit = defineEmits<{
   (e: 'previous'): void;
   (e: 'next'): void;
   (e: 'submit'): void;
-  (e: 'save'): void;
 }>();
+
+const router = useRouter();
 
 const isFirstStep = computed(() => props.currentStep <= 1);
 
 const isLastStep = computed(() => props.currentStep >= props.totalSteps);
 
-const isBusy = computed(() => props.loading || props.submitting);
+const isBusy = computed(() => props.submitting);
 
 function handlePrevious() {
   if (isBusy.value) return;
@@ -61,12 +61,20 @@ function handleSubmit() {
   emit('submit');
 }
 
-function handleSave() {
+function handleGoHome() {
   if (isBusy.value) return;
 
-  if (props.readOnly) return;
+  // اگر فرم هنوز قابل ویرایش است، قبل از خروج از کاربر تأیید می‌گیریم
+  // تا اطلاعات واردشده به‌صورت ناخواسته از دست نرود
+  if (!props.readOnly) {
+    const confirmed = window.confirm(
+      'اطلاعات واردشده ذخیره نشده است. آیا مطمئن هستید که می‌خواهید به صفحه اصلی بازگردید؟',
+    );
 
-  emit('save');
+    if (!confirmed) return;
+  }
+
+  router.push({ name: 'home' });
 }
 </script>
 
@@ -173,39 +181,18 @@ function handleSave() {
     </div>
 
     <!-- ================================================================ -->
-    <!-- Save Draft                                                       -->
+    <!-- Go Home                                                          -->
     <!-- ================================================================ -->
 
-    <div v-if="!readOnly" class="flex items-center">
+    <div class="flex items-center">
       <button
         type="button"
         :disabled="isBusy"
-        @click="handleSave"
+        @click="handleGoHome"
         class="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 transition hover:border-gray-300 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
       >
-        <!-- Spinner -->
+        <!-- Home icon -->
         <svg
-          v-if="loading"
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          class="h-4 w-4 animate-spin"
-        >
-          <circle
-            class="opacity-25"
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            stroke-width="4"
-          />
-
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-        </svg>
-
-        <!-- Save icon -->
-        <svg
-          v-else
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"
           fill="none"
@@ -213,16 +200,16 @@ function handleSave() {
           stroke-width="2"
           class="h-4 w-4"
         >
-          <path stroke-linecap="round" stroke-linejoin="round" d="M5 4h11l3 3v13H5z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 11.5 12 4l9 7.5" />
 
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 4v5h6V4" />
-
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 20v-5h6v5" />
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            d="M5 10v9a1 1 0 001 1h4v-6h4v6h4a1 1 0 001-1v-9"
+          />
         </svg>
 
-        <span>
-          {{ loading ? 'در حال ذخیره...' : 'ذخیره پیش‌نویس' }}
-        </span>
+        <span> بازگشت به صفحه اصلی </span>
       </button>
     </div>
   </div>

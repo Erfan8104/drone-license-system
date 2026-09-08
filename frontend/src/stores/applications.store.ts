@@ -86,8 +86,19 @@ export const useApplicationsStore = defineStore('applications', () => {
   }
 
   async function removeApplication(id: string) {
-    await applicationsService.deleteApplication(id);
-    applications.value = applications.value.filter((a) => a.id !== id);
+    console.log('DELETE ID:', id);
+
+    try {
+      await applicationsService.deleteApplication(id);
+
+      applications.value = applications.value.filter((a) => a.id !== id);
+
+      console.log('DELETE SUCCESS');
+    } catch (error: any) {
+      console.error('DELETE ERROR:', error);
+      console.error('STATUS:', error?.response?.status);
+      console.error('DATA:', error?.response?.data);
+    }
   }
 
   return {

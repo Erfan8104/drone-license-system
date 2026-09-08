@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, reactive } from 'vue';
 import ApplicationStepHeader from '@/components/application/ApplicationStepHeader.vue';
 
 export interface ApplicationDocument {
@@ -28,6 +28,14 @@ const emit = defineEmits<{
   (e: 'remove', document: ApplicationDocument): void;
 }>();
 
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // ۵ مگابایت
+
+/**
+ * پیام خطای حجم فایل، به‌ازای هر مدرک به‌صورت جداگانه نگه‌داری می‌شود
+ * تا خطای یک مدرک روی بقیه تأثیر نگذارد.
+ */
+const fileSizeErrors = reactive<Record<string, string>>({});
+
 const requiredDocuments = computed(() =>
   props.documents.filter((document) => document.required !== false),
 );
@@ -40,11 +48,35 @@ const allRequiredUploaded = computed(() =>
   requiredDocuments.value.every((document) => document.uploaded),
 );
 
+function documentKey(document: ApplicationDocument) {
+  return document.id ?? document.name;
+}
+
+function formatFileSize(bytes: number) {
+  const mb = bytes / (1024 * 1024);
+
+  return `${mb.toFixed(1)} مگابایت`;
+}
+
 function handleFileChange(event: Event, document: ApplicationDocument) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
 
+  const key = documentKey(document);
+
   if (!file) return;
+
+  if (file.size > MAX_FILE_SIZE_BYTES) {
+    fileSizeErrors[key] = `حجم فایل انتخاب‌شده (${formatFileSize(
+      file.size,
+    )}) بیشتر از حد مجاز است. حداکثر حجم مجاز ۵ مگابایت است.`;
+
+    input.value = '';
+
+    return;
+  }
+
+  delete fileSizeErrors[key];
 
   emit('upload', {
     ...document,
@@ -138,7 +170,8 @@ function getDocumentStatus(document: ApplicationDocument) {
           <p class="text-sm font-semibold text-blue-800">نکات بارگذاری مدارک</p>
 
           <p class="mt-1 text-xs leading-6 text-blue-700">
-            فایل‌ها باید خوانا باشند و محتوای مدرک به‌صورت کامل قابل مشاهده باشد.
+            فایل‌ها باید خوانا باشند و محتوای مدرک به‌صورت کامل قابل مشاهده باشد. حداکثر حجم مجاز
+            برای هر فایل ۵ مگابایت است.
           </p>
         </div>
       </div>
@@ -148,7 +181,7 @@ function getDocumentStatus(document: ApplicationDocument) {
     <div v-if="documents.length" class="space-y-3">
       <div
         v-for="document in documents"
-        :key="document.id ?? document.name"
+        :key="documentKey(document)"
         class="rounded-xl border border-gray-200 bg-white p-4 transition"
         :class="document.uploaded ? 'border-green-200' : ''"
       >
@@ -200,6 +233,14 @@ function getDocumentStatus(document: ApplicationDocument) {
               <p v-if="document.fileName" class="mt-2 truncate text-xs text-gray-600">
                 فایل:
                 {{ document.fileName }}
+              </p>
+
+              <!-- خطای حجم فایل -->
+              <p
+                v-if="fileSizeErrors[documentKey(document)]"
+                class="mt-2 text-xs font-medium text-red-600"
+              >
+                {{ fileSizeErrors[documentKey(document)] }}
               </p>
             </div>
           </div>

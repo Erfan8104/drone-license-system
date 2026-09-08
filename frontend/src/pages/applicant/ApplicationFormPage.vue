@@ -19,6 +19,7 @@ import ReviewStep from '@/pages/applicant/application-steps/ReviewStep.vue';
 import * as applicationsService from '@/services/applications.service';
 import * as dronesService from '@/services/drones.service';
 import * as flightAreasService from '@/services/flightAreas.service';
+import * as usersService from '@/services/users.service';
 
 import {
   ACTIVITY_TYPE_LABELS,
@@ -38,8 +39,8 @@ import {
 const route = useRoute();
 const router = useRouter();
 
-const applicationId = route.params.id as string | undefined;
-const isEdit = !!applicationId;
+const routeApplicationId = route.params.id as string | undefined;
+const isEdit = !!routeApplicationId;
 
 /* -------------------------------------------------------------------------- */
 /* Wizard                                                                     */
@@ -71,7 +72,6 @@ const drones = ref<Drone[]>([]);
 const currentStatus = ref<ApplicationStatus>('DRAFT');
 
 const loading = ref(isEdit);
-const saving = ref(false);
 const submitting = ref(false);
 
 const errorMessage = ref('');
@@ -83,6 +83,16 @@ const hasSavedFlightArea = ref(false);
 const approvedCompanyName = ref<string | null>(null);
 
 const reviewConfirmed = ref(false);
+
+/**
+ * شناسه واقعی درخواست.
+ *
+ * در حالت ویرایش، همون مقداری است که از route گرفته می‌شود.
+ * در حالت ایجاد جدید، تا زمانی که کاربر روی «ارسال درخواست» کلیک نکرده
+ * این مقدار undefined است و به محض ساخته‌شدن پیش‌نویس در پس‌زمینه
+ * (هنگام submit)، مقداردهی می‌شود.
+ */
+const activeApplicationId = ref<string | undefined>(routeApplicationId);
 
 /**
  * فعلاً چون در schema فعلی Document model نداریم،
@@ -100,14 +110,28 @@ const documents = ref<
     required?: boolean;
     uploaded?: boolean;
   }>
->([]);
-
+>([
+  {
+    id: 'national-card',
+    name: 'تصویر کارت ملی',
+    description: 'تصویر پشت و رو کارت ملی هوشمند',
+    required: true,
+    uploaded: false,
+  },
+  {
+    id: 'activity-license',
+    name: 'مجوز فعالیت',
+    description: 'مدرک مرتبط با فعالیت پروازی',
+    required: false,
+    uploaded: false,
+  },
+]);
 /**
  * اطلاعات متقاضی.
  *
- * در API فعلی صفحه قدیمی این اطلاعات مستقیماً استفاده نمی‌شد.
- * بنابراین فعلاً state محلی است و در صورت وجود applicant در response
- * آن را پر می‌کنیم.
+ * این اطلاعات همیشه از پروفایل کاربر (usersService.getMyProfile) خوانده
+ * می‌شود، چون هیچ‌گاه به‌عنوان بخشی از خود درخواست به بک‌اند ارسال یا
+ * از آنجا ذخیره نمی‌شود (به buildPayload دقت کنید).
  */
 const applicant = reactive<{
   fullName?: string;
@@ -224,20 +248,26 @@ function computeAreaCenter(geometry: GeoJsonPolygon): { lat: number; lng: number
 /* Applicant                                                                  */
 /* -------------------------------------------------------------------------- */
 
-function loadApplicantFromApplication(app: any) {
-  const source = app?.applicant?.profile ?? app?.applicantProfile ?? app?.applicant ?? null;
+/**
+ * اطلاعات متقاضی را از پروفایل کاربر (اطلاعات ثبت‌نام + اطلاعات محل سکونت)
+ * می‌خواند و در فرم پر می‌کند.
+ */
+async function loadApplicantFromProfile() {
+  try {
+    const data = await usersService.getMyProfile();
 
-  if (!source) return;
+    applicant.fullName = data.fullName ?? undefined;
+    applicant.phone = data.phone ?? undefined;
+    applicant.email = data.email ?? undefined;
 
-  applicant.fullName =
-    (source.fullName ?? [source.firstName, source.lastName].filter(Boolean).join(' ')) || undefined;
-
-  applicant.nationalId = source.nationalId ?? undefined;
-  applicant.phone = source.phone ?? undefined;
-  applicant.email = source.email ?? undefined;
-  applicant.city = source.city ?? undefined;
-  applicant.postalCode = source.postalCode ?? undefined;
-  applicant.address = source.address ?? undefined;
+    applicant.nationalId = data.profile?.nationalId ?? undefined;
+    applicant.city = data.profile?.city ?? undefined;
+    applicant.postalCode = data.profile?.postalCode ?? undefined;
+    applicant.address = data.profile?.address ?? undefined;
+  } catch {
+    // در صورت بروز خطا، فرم متقاضی خالی باقی می‌ماند؛
+    // این خطا مانع ادامه کار کاربر در بقیه مراحل نمی‌شود.
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -274,13 +304,13 @@ async function saveFlightArea(id: string) {
 /* -------------------------------------------------------------------------- */
 
 async function loadApplication() {
-  if (!isEdit || !applicationId) {
+  if (!isEdit || !routeApplicationId) {
     loading.value = false;
     return;
   }
 
   try {
-    const app = await applicationsService.getApplication(applicationId);
+    const app = await applicationsService.getApplication(routeApplicationId);
 
     currentStatus.value = app.status;
 
@@ -300,9 +330,7 @@ async function loadApplication() {
 
     form.maxAltitudeM = app.maxAltitudeM ?? 100;
 
-    loadApplicantFromApplication(app);
-
-    const savedFlightArea = await flightAreasService.getFlightArea(applicationId);
+    const savedFlightArea = await flightAreasService.getFlightArea(routeApplicationId);
 
     flightArea.value = savedFlightArea?.geometry ?? null;
 
@@ -316,7 +344,9 @@ async function loadApplication() {
 
 async function loadInitialData() {
   try {
-    drones.value = await dronesService.listDrones();
+    const [droneList] = await Promise.all([dronesService.listDrones(), loadApplicantFromProfile()]);
+
+    drones.value = droneList;
 
     await loadApplication();
   } catch (err: any) {
@@ -382,10 +412,16 @@ function validateCurrentStep(): boolean {
       return true;
 
     case 2: {
-      /**
-       * در حال حاضر Documents API نداریم،
-       * بنابراین این مرحله validation اجباری ندارد.
-       */
+      const hasMissingRequired = documents.value.some(
+        (document) => document.required !== false && !document.uploaded,
+      );
+
+      if (hasMissingRequired) {
+        errorMessage.value = 'برای ادامه باید تمام مدارک الزامی را بارگذاری کنید.';
+
+        return false;
+      }
+
       return true;
     }
 
@@ -491,6 +527,7 @@ function handleNext() {
   const success = nextStep({
     flightArea: flightArea.value,
     confirmed: reviewConfirmed.value,
+    documents: documents.value,
   });
 
   if (!success) {
@@ -498,7 +535,9 @@ function handleNext() {
       errors[Object.keys(errors)[0]] ??
       (currentStep.value === 4
         ? 'برای ادامه باید محدوده پرواز را مشخص کنید.'
-        : 'لطفاً اطلاعات این مرحله را کامل کنید.');
+        : currentStep.value === 2
+          ? 'برای ادامه باید تمام مدارک الزامی را بارگذاری کنید.'
+          : 'لطفاً اطلاعات این مرحله را کامل کنید.');
   }
 }
 function handlePrevious() {
@@ -513,6 +552,7 @@ function handleStepChange(step: number) {
   const success = goToStep(step, {
     flightArea: flightArea.value,
     confirmed: reviewConfirmed.value,
+    documents: documents.value,
   });
 
   if (!success && step > currentStep.value) {
@@ -520,48 +560,16 @@ function handleStepChange(step: number) {
       errors[Object.keys(errors)[0]] ??
       (currentStep.value === 4
         ? 'برای ادامه باید محدوده پرواز را مشخص کنید.'
-        : 'لطفاً اطلاعات این مرحله را کامل کنید.');
+        : currentStep.value === 2
+          ? 'برای ادامه باید تمام مدارک الزامی را بارگذاری کنید.'
+          : 'لطفاً اطلاعات این مرحله را کامل کنید.');
   } else if (success) {
     errorMessage.value = '';
   }
 }
 
 /* -------------------------------------------------------------------------- */
-/* Save Draft                                                                 */
-/* -------------------------------------------------------------------------- */
-
-async function handleSaveDraft() {
-  if (isReadOnly.value) return;
-
-  clearMessages();
-
-  saving.value = true;
-
-  try {
-    if (isEdit && applicationId) {
-      await applicationsService.updateApplication(applicationId, buildPayload());
-
-      await saveFlightArea(applicationId);
-
-      successMessage.value = 'تغییرات با موفقیت ذخیره شد.';
-
-      return;
-    }
-
-    const created = await applicationsService.createApplication(buildPayload());
-
-    await saveFlightArea(created.id);
-
-    router.push(`/applications/${created.id}`);
-  } catch (err: any) {
-    errorMessage.value = extractError(err, 'ذخیره پیش‌نویس با خطا مواجه شد.');
-  } finally {
-    saving.value = false;
-  }
-}
-
-/* -------------------------------------------------------------------------- */
-/* Submit                                                                     */
+/* Submit (شامل ساخت/به‌روزرسانی خودکار پیش‌نویس)                              */
 /* -------------------------------------------------------------------------- */
 async function handleSubmitApplication() {
   if (isReadOnly.value) return;
@@ -575,6 +583,7 @@ async function handleSubmitApplication() {
   const validation = validateStep(6, {
     flightArea: flightArea.value,
     confirmed: reviewConfirmed.value,
+    documents: documents.value,
   });
 
   if (!validation.valid) {
@@ -582,20 +591,28 @@ async function handleSubmitApplication() {
     return;
   }
 
-  if (!applicationId) {
-    errorMessage.value = 'ابتدا درخواست را به عنوان پیش‌نویس ذخیره کنید.';
-
-    return;
-  }
-
   submitting.value = true;
 
   try {
-    await applicationsService.updateApplication(applicationId, buildPayload());
+    let id = activeApplicationId.value;
 
-    await saveFlightArea(applicationId);
+    if (!id) {
+      // هنوز پیش‌نویسی ساخته نشده؛ همینجا و به‌صورت خودکار ساخته می‌شود
+      const created = await applicationsService.createApplication(buildPayload());
 
-    await applicationsService.submitApplication(applicationId);
+      id = created.id;
+      activeApplicationId.value = id;
+
+      // آدرس صفحه را هم به‌روزرسانی می‌کنیم تا در صورت رفرش، درخواست گم نشود
+      router.replace(`/applications/${id}`);
+    } else {
+      // پیش‌نویس از قبل وجود دارد؛ فقط به‌روزرسانی می‌شود
+      await applicationsService.updateApplication(id, buildPayload());
+    }
+
+    await saveFlightArea(id);
+
+    await applicationsService.submitApplication(id);
 
     router.push('/applications');
   } catch (err: any) {
@@ -838,13 +855,11 @@ const reviewDrone = computed(() => {
               :total-steps="steps.length"
               :can-continue="isReadOnly || !isLastStep"
               :can-submit="!isReadOnly && isLastStep && reviewConfirmed"
-              :loading="saving"
               :submitting="submitting"
               :read-only="isReadOnly"
               @previous="handlePrevious"
               @next="handleNext"
               @submit="handleSubmitApplication"
-              @save="handleSaveDraft"
             />
           </div>
         </div>
