@@ -2,6 +2,8 @@
 // این Component بین Flight Area (Phase 5) و Company Service Area (Phase 5.5) به‌صورت
 // مشترک استفاده می‌شود — یک Map Component واحد، بدون Duplicate.
 import type { GeoJsonPolygon } from '@/types/flightArea';
+import { kml } from '@tmcw/togeojson';
+import JSZip from 'jszip';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -31,11 +33,28 @@ let vertexMarkers: L.Marker[] = [];
 let midpointMarkers: L.CircleMarker[] = [];
 let drawnPoints: L.LatLng[] = [];
 
-const isDrawing = ref(false);
-// وضعیت ویرایش: وقتی true است، Vertexهای Polygon قابل Drag/حذف هستند و نقاط میانی
-// برای افزودن Vertex جدید نمایش داده می‌شوند.
+// isFinished = محدوده بسته و نهایی شده (چه با رسم، چه با Import، چه از قبل ذخیره شده بوده)
+const isFinished = ref(false);
+// isEditing فقط روی یک محدودهٔ finished معنی داره (Drag/حذف/افزودن نقطه)
 const isEditing = ref(false);
-const hasPolygon = ref(false);
+const pointCount = ref(0);
+const areaLabel = ref('');
+
+// --- Import از فایل KML/KMZ ---
+const fileInputRef = ref<HTMLInputElement | null>(null);
+const isImportingFile = ref(false);
+const importError = ref('');
+
+// --- تشخیص Single-click در مقابل Double-click ---
+const DBLCLICK_DELAY = 250;
+let clickTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearPendingClick() {
+  if (clickTimer) {
+    clearTimeout(clickTimer);
+    clickTimer = null;
+  }
+}
 
 function vertexIcon(): L.DivIcon {
   return L.divIcon({
@@ -84,13 +103,79 @@ function emitCurrentGeometry() {
   emit('update:modelValue', latLngsToGeometry(drawnPoints));
 }
 
+/* ---------------------------------------------------------------------- */
+/* محاسبه مساحت (تقریب Equirectangular حول عرض جغرافیایی میانگین)         */
+/* ---------------------------------------------------------------------- */
+
+const EARTH_RADIUS_M = 6378137;
+const KM2_THRESHOLD_M2 = 1_000_000; // ۱ کیلومتر مربع
+
+function computeAreaM2(latlngs: L.LatLng[]): number {
+  if (latlngs.length < 3) return 0;
+
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const avgLatRad = toRad(latlngs.reduce((sum, p) => sum + p.lat, 0) / latlngs.length);
+
+  const points = latlngs.map((p) => ({
+    x: EARTH_RADIUS_M * toRad(p.lng) * Math.cos(avgLatRad),
+    y: EARTH_RADIUS_M * toRad(p.lat),
+  }));
+
+  let area = 0;
+  for (let i = 0; i < points.length; i++) {
+    const j = (i + 1) % points.length;
+    area += points[i].x * points[j].y - points[j].x * points[i].y;
+  }
+
+  return Math.abs(area / 2);
+}
+
+function formatArea(areaM2: number): string {
+  if (areaM2 >= KM2_THRESHOLD_M2) {
+    return `${(areaM2 / 1_000_000).toLocaleString('fa-IR', { maximumFractionDigits: 2 })} کیلومتر مربع`;
+  }
+  return `${Math.round(areaM2).toLocaleString('fa-IR')} متر مربع`;
+}
+
+function updateAreaLabel(latlngs: L.LatLng[]) {
+  if (latlngs.length < 3) {
+    areaLabel.value = '';
+    return;
+  }
+  areaLabel.value = formatArea(computeAreaM2(latlngs));
+}
+
 // بازسازی کامل نمایش (Polygon + Vertex Markerها + نقاط میانی در حالت ویرایش)
 function redrawPolygon(latlngs: L.LatLng[]) {
   if (!map) return;
   clearPolygon();
-  hasPolygon.value = latlngs.length >= 3;
+  pointCount.value = latlngs.length;
+  updateAreaLabel(latlngs);
 
   if (latlngs.length === 0) return;
+
+  // با ۲ نقطه فقط یک خط، با ۳+ نقطه یک Polygon (پیش‌نمایش زنده، دقیقاً مثل Google Earth)
+  if (latlngs.length === 1) {
+    const marker = L.marker(latlngs[0], { icon: vertexIcon(), draggable: false }).addTo(map);
+    vertexMarkers.push(marker);
+    return;
+  }
+
+  if (latlngs.length === 2) {
+    polygonLayer = null;
+    const line = L.polyline(latlngs, { color: '#2563eb', weight: 2, dashArray: '6 6' }).addTo(map);
+    // از polygonLayer به‌عنوان مرجع نگه‌داری نمی‌کنیم چون Polyline است؛ فقط برای Cleanup در clearPolygon
+    // آن را به‌صورت جدا نگه می‌داریم:
+    (line as unknown as { _isTempLine?: boolean })._isTempLine = true;
+    midpointMarkers.push(line as unknown as L.CircleMarker); // برای پاک شدن در clearMidpointMarkers استفاده مجدد می‌شود
+    latlngs.forEach((point) => {
+      const marker = L.marker(point, { icon: vertexIcon(), draggable: false }).addTo(map!);
+      vertexMarkers.push(marker);
+    });
+    return;
+  }
+
+  const canInteract = !props.readOnly && isFinished.value && isEditing.value;
 
   polygonLayer = L.polygon(latlngs, {
     color: '#2563eb',
@@ -98,8 +183,6 @@ function redrawPolygon(latlngs: L.LatLng[]) {
     fillOpacity: 0.25,
     weight: 2,
   }).addTo(map);
-
-  const canInteract = !props.readOnly && isEditing.value;
 
   latlngs.forEach((point, index) => {
     const marker = L.marker(point, {
@@ -120,6 +203,7 @@ function redrawPolygon(latlngs: L.LatLng[]) {
           polygonLayer.setLatLngs(current);
         }
         updateMidpointsOnly();
+        updateAreaLabel(drawnPoints);
       });
 
       marker.on('dragend', () => {
@@ -146,7 +230,7 @@ function redrawPolygon(latlngs: L.LatLng[]) {
 
 // فقط موقعیت نقاط میانی را بدون بازسازی کامل Vertexها به‌روز می‌کند (برای Drag روان‌تر)
 function updateMidpointsOnly() {
-  if (!isEditing.value || props.readOnly) return;
+  if (!isFinished.value || !isEditing.value || props.readOnly) return;
   drawMidpoints(drawnPoints);
 }
 
@@ -180,46 +264,184 @@ function drawMidpoints(latlngs: L.LatLng[]) {
   }
 }
 
-function handleMapClick(e: L.LeafletMouseEvent) {
-  if (!isDrawing.value || props.readOnly) return;
-  drawnPoints.push(e.latlng);
+/* ---------------------------------------------------------------------- */
+/* رسم مشابه Google Earth — بدون نیاز به دکمه «شروع رسم»                 */
+/* ---------------------------------------------------------------------- */
+
+function canPlacePoints(): boolean {
+  return !props.readOnly && !isFinished.value;
+}
+
+function addPoint(latlng: L.LatLng) {
+  drawnPoints.push(latlng);
   redrawPolygon(drawnPoints);
 }
 
-function startDrawing() {
-  if (props.readOnly) return;
-  isEditing.value = false;
-  drawnPoints = [];
-  clearPolygon();
-  isDrawing.value = true;
+// کلیک تکی: با کمی تاخیر اعمال می‌شود تا اگر ادامه‌اش دابل‌کلیک بود، دو نقطه تکراری اضافه نشود
+function handleMapClick(e: L.LeafletMouseEvent) {
+  if (!canPlacePoints()) return;
+  if (clickTimer) return; // این کلیک بخشی از یک دابل‌کلیک است
+
+  clickTimer = setTimeout(() => {
+    clickTimer = null;
+    addPoint(e.latlng);
+  }, DBLCLICK_DELAY);
 }
 
-function finishDrawing() {
-  isDrawing.value = false;
-  if (drawnPoints.length < 3) {
-    // محدوده نامعتبر (کمتر از ۳ نقطه) → پاک شود
-    drawnPoints = [];
-    clearPolygon();
-    emit('update:modelValue', null);
-    return;
+// دابل‌کلیک = افزودن آخرین نقطه + بستن محدوده (اگر حداقل ۳ نقطه شد)
+function handleMapDoubleClick(e: L.LeafletMouseEvent) {
+  if (!canPlacePoints()) return;
+
+  clearPendingClick();
+  drawnPoints.push(e.latlng);
+  redrawPolygon(drawnPoints);
+
+  if (drawnPoints.length >= 3) {
+    finishDrawing();
   }
+}
+
+// دکمه «پایان رسم» — جایگزین دابل‌کلیک برای کسانی که راحت‌تر با دکمه‌اند
+function finishDrawing() {
+  if (drawnPoints.length < 3) return;
+  clearPendingClick();
+  isFinished.value = true;
   redrawPolygon(drawnPoints);
   emitCurrentGeometry();
 }
 
-// شروع/پایان حالت ویرایش واقعی (Drag دادن Vertexها، افزودن/حذف نقطه)
+// شروع/پایان حالت ویرایش واقعی روی یک محدودهٔ finished (Drag، افزودن/حذف نقطه)
 function toggleEditing() {
-  if (props.readOnly || !hasPolygon.value) return;
+  if (props.readOnly || !isFinished.value) return;
   isEditing.value = !isEditing.value;
   redrawPolygon(drawnPoints);
 }
 
+// پاک کردن کامل — نقشه دوباره برای کلیک/رسم آماده می‌شود (بدون نیاز به هیچ دکمه‌ای)
 function clearAll() {
+  clearPendingClick();
   drawnPoints = [];
-  isDrawing.value = false;
+  isFinished.value = false;
   isEditing.value = false;
+  importError.value = '';
   clearPolygon();
+  pointCount.value = 0;
+  areaLabel.value = '';
   emit('update:modelValue', null);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Import از فایل KML / KMZ                                               */
+/* ---------------------------------------------------------------------- */
+
+function triggerFileImport() {
+  if (props.readOnly || isImportingFile.value) return;
+  importError.value = '';
+  fileInputRef.value?.click();
+}
+
+async function handleFileImport(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0] ?? null;
+  input.value = ''; // اجازه بده همان فایل دوباره هم قابل انتخاب باشد
+
+  if (!file) return;
+
+  const lowerName = file.name.toLowerCase();
+  if (!lowerName.endsWith('.kml') && !lowerName.endsWith('.kmz')) {
+    importError.value = 'فقط فایل با فرمت KML یا KMZ قابل قبول است.';
+    return;
+  }
+
+  importError.value = '';
+  isImportingFile.value = true;
+
+  try {
+    const kmlText = await extractKmlText(file);
+    const ring = parseKmlToRing(kmlText);
+
+    if (!ring) {
+      importError.value = 'هیچ محدوده (Polygon) معتبری در این فایل پیدا نشد.';
+      return;
+    }
+
+    applyImportedRing(ring);
+  } catch (err) {
+    console.error('KML/KMZ import failed:', err);
+    importError.value = 'خواندن یا پردازش فایل با خطا مواجه شد. فرمت فایل را بررسی کنید.';
+  } finally {
+    isImportingFile.value = false;
+  }
+}
+
+async function extractKmlText(file: File): Promise<string> {
+  const isKmz = file.name.toLowerCase().endsWith('.kmz');
+
+  if (!isKmz) {
+    return file.text();
+  }
+
+  const zip = await JSZip.loadAsync(file);
+  const kmlFileName = Object.keys(zip.files).find((name) => name.toLowerCase().endsWith('.kml'));
+
+  if (!kmlFileName) {
+    throw new Error('KML file not found inside KMZ archive');
+  }
+
+  return zip.files[kmlFileName].async('string');
+}
+
+function parseKmlToRing(kmlText: string): number[][] | null {
+  const xmlDoc = new DOMParser().parseFromString(kmlText, 'text/xml');
+
+  if (xmlDoc.querySelector('parsererror')) {
+    throw new Error('Invalid XML in KML file');
+  }
+
+  const featureCollection = kml(xmlDoc) as {
+    features: Array<{ geometry?: { type: string; coordinates: unknown } }>;
+  };
+
+  for (const feature of featureCollection.features ?? []) {
+    const geometry = feature.geometry;
+    if (!geometry) continue;
+
+    if (geometry.type === 'Polygon') {
+      const ring = (geometry.coordinates as number[][][])?.[0];
+      if (ring && ring.length >= 3) return ring;
+    }
+
+    if (geometry.type === 'MultiPolygon') {
+      const ring = (geometry.coordinates as number[][][][])?.[0]?.[0];
+      if (ring && ring.length >= 3) return ring;
+    }
+  }
+
+  return null;
+}
+
+function applyImportedRing(ring: number[][]) {
+  const points = ring.map(([lng, lat]) => L.latLng(lat, lng));
+
+  if (points.length > 1 && points[0].equals(points[points.length - 1])) {
+    points.pop();
+  }
+
+  if (points.length < 3) {
+    importError.value = 'محدوده استخراج‌شده از فایل حداقل باید سه نقطه معتبر داشته باشد.';
+    return;
+  }
+
+  clearPendingClick();
+  drawnPoints = points;
+  isFinished.value = true;
+  isEditing.value = false;
+  redrawPolygon(drawnPoints);
+  emitCurrentGeometry();
+
+  if (map) {
+    map.fitBounds(L.polygon(points).getBounds(), { maxZoom: 15 });
+  }
 }
 
 onMounted(() => {
@@ -227,22 +449,28 @@ onMounted(() => {
 
   map = L.map(mapContainer.value).setView([props.centerLat, props.centerLng], 12);
 
+  // چون از دابل‌کلیک برای «بستن محدوده» استفاده می‌کنیم، زوم پیش‌فرض دابل‌کلیک لیفلت غیرفعال می‌شود
+  map.doubleClickZoom.disable();
+
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '© OpenStreetMap contributors',
     maxZoom: 19,
   }).addTo(map);
 
   map.on('click', handleMapClick);
+  map.on('dblclick', handleMapDoubleClick);
 
   const initial = geometryToLatLngs(props.modelValue);
   if (initial.length > 0) {
     drawnPoints = initial;
+    isFinished.value = true;
     redrawPolygon(initial);
     map.fitBounds(L.polygon(initial).getBounds(), { maxZoom: 15 });
   }
 });
 
 onBeforeUnmount(() => {
+  clearPendingClick();
   map?.remove();
   map = null;
 });
@@ -255,6 +483,7 @@ watch(
     const currentGeo = latLngsToGeometry(drawnPoints);
     if (JSON.stringify(currentGeo) !== JSON.stringify(newVal)) {
       drawnPoints = latlngs;
+      isFinished.value = latlngs.length >= 3;
       isEditing.value = false;
       redrawPolygon(latlngs);
     }
@@ -264,18 +493,9 @@ watch(
 
 <template>
   <div>
-    <div v-if="!readOnly" class="flex flex-wrap items-center gap-2 mb-3">
+    <div v-if="!readOnly" class="flex flex-wrap items-center gap-2 mb-2">
       <button
-        type="button"
-        @click="startDrawing"
-        :disabled="isDrawing"
-        class="text-sm px-3 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white disabled:opacity-50 transition"
-      >
-        {{ hasPolygon ? 'رسم مجدد محدوده' : 'شروع رسم محدوده' }}
-      </button>
-
-      <button
-        v-if="isDrawing"
+        v-if="!isFinished && pointCount >= 3"
         type="button"
         @click="finishDrawing"
         class="text-sm px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white transition"
@@ -284,7 +504,7 @@ watch(
       </button>
 
       <button
-        v-if="!isDrawing && hasPolygon"
+        v-if="isFinished"
         type="button"
         @click="toggleEditing"
         class="text-sm px-3 py-1.5 rounded-lg transition"
@@ -299,19 +519,48 @@ watch(
 
       <button
         type="button"
+        @click="triggerFileImport"
+        :disabled="isImportingFile"
+        class="text-sm px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 disabled:opacity-50 transition"
+      >
+        {{ isImportingFile ? 'در حال بارگذاری فایل...' : 'بارگذاری فایل KML/KMZ' }}
+      </button>
+
+      <input
+        ref="fileInputRef"
+        type="file"
+        accept=".kml,.kmz"
+        class="hidden"
+        @change="handleFileImport"
+      />
+
+      <button
+        v-if="pointCount > 0"
+        type="button"
         @click="clearAll"
         class="text-sm px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 transition"
       >
         پاک کردن
       </button>
 
-      <span v-if="isDrawing" class="text-xs text-gray-400">
-        روی نقشه کلیک کنید تا نقاط محدوده اضافه شوند
+      <span v-if="areaLabel" class="text-xs font-semibold text-gray-600">
+        مساحت محدوده: {{ areaLabel }}
+      </span>
+
+      <span v-if="!isFinished && pointCount === 0" class="text-xs text-gray-400">
+        برای شروع رسم محدوده، روی نقشه کلیک کنید
+      </span>
+      <span v-else-if="!isFinished" class="text-xs text-gray-400">
+        روی نقشه کلیک کنید تا نقطه اضافه شود؛ برای پایان، دابل‌کلیک کنید یا «پایان رسم» را بزنید
       </span>
       <span v-else-if="isEditing" class="text-xs text-gray-400">
         نقاط آبی را Drag کنید؛ دابل‌کلیک روی نقطه = حذف؛ کلیک روی نقطه سبز میانی = افزودن نقطه جدید
       </span>
     </div>
+
+    <p v-if="importError" class="mb-2 text-xs font-medium text-red-600">
+      {{ importError }}
+    </p>
 
     <div
       ref="mapContainer"

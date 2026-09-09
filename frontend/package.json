@@ -11,7 +11,9 @@
     "format": "prettier --write \"src/**/*.{ts,vue}\""
   },
   "dependencies": {
+    "@tmcw/togeojson": "^7.1.2",
     "axios": "^1.7.2",
+    "jszip": "^3.10.2",
     "leaflet": "^1.9.4",
     "lucide-vue-next": "^0.400.0",
     "pinia": "^2.1.7",
@@ -27,12 +29,12 @@
     "autoprefixer": "^10.4.19",
     "eslint": "^8.57.0",
     "eslint-plugin-vue": "^9.27.0",
-    "vue-eslint-parser": "^9.4.3",
     "postcss": "^8.4.39",
     "prettier": "^3.3.3",
     "tailwindcss": "^3.4.4",
     "typescript": "^5.5.3",
     "vite": "^5.3.3",
+    "vue-eslint-parser": "^9.4.3",
     "vue-tsc": "^2.0.24"
   }
 }

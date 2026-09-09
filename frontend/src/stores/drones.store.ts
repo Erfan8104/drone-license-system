@@ -20,17 +20,25 @@ export const useDronesStore = defineStore('drones', () => {
     }
   }
 
-  async function addDrone(input: dronesService.DroneInput) {
+  async function addDrone(input: dronesService.DroneFormInput) {
     const drone = await dronesService.createDrone(input);
     drones.value.unshift(drone);
     return drone;
   }
 
-  async function editDrone(id: string, input: Partial<dronesService.DroneInput>) {
+  async function editDrone(id: string, input: Partial<dronesService.DroneFormInput>) {
     const updated = await dronesService.updateDrone(id, input);
     const index = drones.value.findIndex((d) => d.id === id);
     if (index !== -1) drones.value[index] = updated;
     return updated;
+  }
+
+  async function removeDroneImage(droneId: string, imageId: string) {
+    await dronesService.deleteDroneImage(droneId, imageId);
+    const drone = drones.value.find((d) => d.id === droneId);
+    if (drone) {
+      drone.images = drone.images.filter((img) => img.id !== imageId);
+    }
   }
 
   async function removeDrone(id: string) {
@@ -38,5 +46,14 @@ export const useDronesStore = defineStore('drones', () => {
     drones.value = drones.value.filter((d) => d.id !== id);
   }
 
-  return { drones, loading, error, fetchDrones, addDrone, editDrone, removeDrone };
+  return {
+    drones,
+    loading,
+    error,
+    fetchDrones,
+    addDrone,
+    editDrone,
+    removeDroneImage,
+    removeDrone,
+  };
 });

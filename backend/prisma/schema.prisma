@@ -1,10 +1,3 @@
-// Phase 5.5 — Company Panel + Geographic Dispatch + Polygon Editing
-// - نقش COMPANY و مدل‌های Company / CompanyServiceArea / ApplicationDispatch اضافه شدند.
-// - Geometry همچنان به‌صورت GeoJSON در ستون Json ذخیره می‌شود (بدون migration اضافه روی
-//   داده‌های موجود Phase 5). برای Spatial Matching واقعی، در Query از توابع PostGIS
-//   (ST_GeomFromGeoJSON + ST_SetSRID + ST_Intersects) به‌صورت raw SQL روی همین ستون Json
-//   استفاده می‌شود؛ یعنی PostgreSQL خودش تطابق جغرافیایی را محاسبه می‌کند، نه جاوااسکریپت.
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -27,6 +20,21 @@ enum DroneVerificationStatus {
   REJECTED
 }
 
+enum DroneType {
+  QUADCOPTER_RECREATIONAL
+  QUADCOPTER_COMMERCIAL
+  FIXED_WING
+  HELICOPTER
+  VTOL
+  OTHER
+}
+
+enum DroneImageType {
+  SERIAL_LABEL
+  PROPELLER
+  OVERALL
+}
+
 enum ActivityType {
   AERIAL_PHOTOGRAPHY
   AGRICULTURE
@@ -37,8 +45,6 @@ enum ActivityType {
   OTHER
 }
 
-// Phase 5.5: دو وضعیت DISPATCHED و NO_COMPANY_FOUND به Workflow اضافه شد.
-// SUBMITTED → (Matching فوری/همزمان در همان درخواست submit) → DISPATCHED یا NO_COMPANY_FOUND
 enum ApplicationStatus {
   DRAFT
   SUBMITTED
@@ -50,7 +56,6 @@ enum ApplicationStatus {
   NEEDS_CORRECTION
 }
 
-// Phase 5.5
 enum CompanyStatus {
   PENDING
   ACTIVE
@@ -58,13 +63,11 @@ enum CompanyStatus {
   REJECTED
 }
 
-// Phase 5.5
 enum ServiceAreaStatus {
   ACTIVE
   INACTIVE
 }
 
-// Phase 5.5
 enum DispatchStatus {
   PENDING
   VIEWED
@@ -88,11 +91,9 @@ model User {
   drones           Drone[]
   applications     LicenseApplication[]
 
-  // Phase 5.5: کاربر با نقش COMPANY به یک Company متصل می‌شود.
   companyId String?
   company   Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
 
-  // Phase 6: رویدادهایی که این کاربر (معمولاً Admin) به‌عنوان actor ثبت کرده است
   auditLogs AuditLog[]
 
   @@index([role])
@@ -100,7 +101,6 @@ model User {
   @@map("users")
 }
 
-// Phase 3 — پروفایل تکمیلی متقاضی (فقط نقش APPLICANT این را دارد)
 model ApplicantProfile {
   id         String   @id @default(uuid())
   userId     String   @unique
@@ -115,59 +115,69 @@ model ApplicantProfile {
   @@map("applicant_profiles")
 }
 
-// Phase 3 — پهپاد متعلق به متقاضی
 model Drone {
   id                 String                  @id @default(uuid())
   ownerId            String
   owner              User                    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  droneType          DroneType               @default(OTHER)
   model              String
   serialNumber       String                  @unique
+  registrationNumber String?                 @unique
   manufacturer       String
   weightKg           Float
   maxAltitudeM       Int
+  rangeKm            Float?
   verificationStatus DroneVerificationStatus @default(PENDING)
   createdAt          DateTime                @default(now())
   updatedAt          DateTime                @updatedAt
 
   applications LicenseApplication[]
+  images       DroneImage[]
 
   @@index([ownerId])
   @@map("drones")
 }
 
+model DroneImage {
+  id        String         @id @default(uuid())
+  droneId   String
+  drone     Drone          @relation(fields: [droneId], references: [id], onDelete: Cascade)
+  type      DroneImageType
+  url       String
+  createdAt DateTime       @default(now())
+
+  @@index([droneId])
+  @@index([droneId, type])
+  @@map("drone_images")
+}
+
 model LicenseApplication {
-  id      String @id @default(uuid())
-  userId  String
-  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  droneId String
-  drone   Drone  @relation(fields: [droneId], references: [id])
+  id             String            @id @default(uuid())
+  userId         String
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  droneId        String
+  drone          Drone             @relation(fields: [droneId], references: [id])
+  status         ApplicationStatus @default(DRAFT)
 
-  // وضعیت درخواست
-  status ApplicationStatus @default(DRAFT)
-
-  // فیلدهای اطلاعات پرواز
   activityType   ActivityType?
   flightDate     String?
   flightTimeFrom String?
   flightTimeTo   String?
-  maxAltitudeM   Int?          @default(120)
-  description    String?       @db.VarChar(2000)
+  maxAltitudeM   Int?              @default(120)
+  description    String?           @db.VarChar(2000)
 
-  // اطلاعات تکمیلی متقاضی
   applicantCity       String?
   applicantPostalCode String?
   applicantAddress    String?
 
-  // روابط معکوس (برای رفع خطای Relation)
-  flightArea FlightArea?
-  dispatches ApplicationDispatch[]
+  flightArea          FlightArea?
+  dispatches          ApplicationDispatch[]
 
-  // شرکتی که درخواست را نهایی/تایید کرده است
-  approvedCompanyId String?
-  approvedCompany   Company? @relation("ApprovedCompanyApplications", fields: [approvedCompanyId], references: [id], onDelete: SetNull)
+  approvedCompanyId   String?
+  approvedCompany     Company?          @relation("ApprovedCompanyApplications", fields: [approvedCompanyId], references: [id], onDelete: SetNull)
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
   @@index([userId])
   @@index([droneId])
@@ -175,23 +185,19 @@ model LicenseApplication {
   @@map("license_applications")
 }
 
-// Phase 5 — محدوده پرواز درخواست‌شده روی نقشه
-// geometry به‌صورت GeoJSON Polygon ذخیره می‌شود؛ مثال:
-// { "type": "Polygon", "coordinates": [[[lng,lat], [lng,lat], ...]] }
 model FlightArea {
-  id            String             @id @default(uuid())
-  applicationId String             @unique
+  id            String            @id @default(uuid())
+  applicationId String            @unique
   application   LicenseApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   geometry      Json
   centerLat     Float
   centerLng     Float
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
 
   @@map("flight_areas")
 }
 
-// Phase 5.5 — شرکت مجاز (بررسی‌کننده درخواست‌ها)
 model Company {
   id                 String        @id @default(uuid())
   name               String
@@ -202,7 +208,6 @@ model Company {
   address            String?
   description        String?
   status             CompanyStatus @default(PENDING)
-  // Phase 6: دلیل آخرین تغییر وضعیت (مثلاً دلیل Suspend/Reject) توسط Admin
   statusReason       String?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
@@ -216,7 +221,6 @@ model Company {
   @@map("companies")
 }
 
-// Phase 5.5 — محدوده جغرافیایی فعالیت هر شرکت (برای Geographic Matching)
 model CompanyServiceArea {
   id        String            @id @default(uuid())
   companyId String
@@ -234,7 +238,6 @@ model CompanyServiceArea {
   @@map("company_service_areas")
 }
 
-// Phase 5.5 — رکورد ارسال (Dispatch) یک درخواست به یک شرکت واجد شرایط
 model ApplicationDispatch {
   id            String             @id @default(uuid())
   applicationId String
@@ -256,7 +259,6 @@ model ApplicationDispatch {
   @@map("application_dispatches")
 }
 
-// Phase 6 — Audit Log ساده برای رویدادهای مهم مدیریتی (Admin/Company Actions)
 model AuditLog {
   id          String   @id @default(uuid())
   actorUserId String?
