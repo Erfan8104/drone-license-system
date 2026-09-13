@@ -90,12 +90,12 @@ function logout() {
 
 <template>
   <aside
-    class="fixed right-0 top-0 z-50 flex h-screen w-72 flex-col bg-[#06264a] text-white shadow-2xl transition-transform duration-300 lg:translate-x-0"
+    class="fixed right-0 top-0 z-50 flex h-screen w-72 flex-col overflow-hidden bg-[#071b35] text-white shadow-2xl shadow-slate-950/20 transition-transform duration-300 lg:translate-x-0"
     :class="open ? 'translate-x-0' : 'translate-x-full'"
   >
     <!-- Header / Logo -->
     <div
-      class="relative flex min-h-[112px] items-center justify-center border-b border-white/10 px-5"
+      class="relative flex min-h-[112px] items-center justify-center border-b border-white/10 bg-gradient-to-br from-[#0b3157] to-[#071b35] px-5"
     >
       <!-- Mobile Close -->
       <button
@@ -109,7 +109,9 @@ function logout() {
 
       <div class="flex items-center gap-3">
         <!-- Your Image -->
-        <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-white/10 p-2">
+        <div
+          class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-cyan-200/20 bg-cyan-300/10 p-2 shadow-lg shadow-cyan-950/20"
+        >
           <img
             src="@/assets/drone.png"
             alt="سامانه مجوز پهپاد"
@@ -164,7 +166,7 @@ function logout() {
           class="group flex w-full items-center gap-3 rounded-xl px-4 py-3 text-right text-sm font-medium transition-all duration-200"
           :class="
             isActive(item.to)
-              ? 'bg-blue-600 text-white shadow-lg shadow-blue-950/20'
+              ? 'bg-gradient-to-l from-cyan-500 to-blue-600 text-white shadow-lg shadow-blue-950/30'
               : 'text-blue-100 hover:bg-white/10 hover:text-white'
           "
           @click="navigate(item.to)"
@@ -207,7 +209,9 @@ function logout() {
 
     <!-- Support -->
     <div class="px-3 pb-3">
-      <div class="rounded-xl border border-white/10 bg-white/5 p-4">
+      <div
+        class="rounded-2xl border border-cyan-200/10 bg-gradient-to-br from-cyan-400/10 to-white/5 p-4"
+      >
         <div class="flex items-center gap-3">
           <div
             class="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-300"

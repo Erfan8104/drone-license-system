@@ -6,8 +6,33 @@ html,
 body {
   direction: rtl;
   font-family: 'Vazirmatn', sans-serif;
+  min-width: 320px;
 }
 
 body {
-  @apply bg-gray-50 text-gray-800;
+  @apply bg-slate-50 text-slate-800 antialiased;
+  background-image:
+    linear-gradient(rgba(15, 23, 42, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.025) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+::selection {
+  @apply bg-cyan-200 text-slate-900;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-slate-100;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-slate-300;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-slate-400;
 }

@@ -1,12 +1,21 @@
 import api from './api';
 import type { ApiSuccess } from '@/types/api';
 import type {
-  ApplicationDispatch,
   Company,
   CompanyApplicationDetail,
   CompanyServiceArea,
+  DashboardStats,
+  DispatchStatus,
+  PaginatedApplications,
 } from '@/types/company';
 import type { GeoJsonPolygon } from '@/types/flightArea';
+
+export interface ListApplicationsParams {
+  page?: number;
+  pageSize?: number;
+  status?: DispatchStatus | null;
+  search?: string | null;
+}
 
 // ---------- Profile ----------
 
@@ -38,9 +47,7 @@ export interface ServiceAreaInput {
 }
 
 export async function listServiceAreas(): Promise<CompanyServiceArea[]> {
-  const res = await api.get<ApiSuccess<{ items: CompanyServiceArea[] }>>(
-    '/company/service-areas',
-  );
+  const res = await api.get<ApiSuccess<{ items: CompanyServiceArea[] }>>('/company/service-areas');
   return res.data.data.items;
 }
 
@@ -88,11 +95,29 @@ export async function updateServiceAreaStatus(
 
 // ---------- Applications ----------
 
-export async function listApplications(): Promise<ApplicationDispatch[]> {
-  const res = await api.get<ApiSuccess<{ items: ApplicationDispatch[] }>>(
-    '/company/applications',
-  );
-  return res.data.data.items;
+export interface ListApplicationsParams {
+  page?: number;
+  pageSize?: number;
+  status?: DispatchStatus | null;
+}
+
+export async function listApplications(
+  params: ListApplicationsParams = {},
+): Promise<PaginatedApplications> {
+  const res = await api.get<ApiSuccess<PaginatedApplications>>('/company/applications', {
+    params: {
+      page: params.page,
+      pageSize: params.pageSize,
+      status: params.status ?? undefined,
+      search: params.search ?? undefined,
+    },
+  });
+  return res.data.data;
+}
+
+export async function getDashboardStats(): Promise<DashboardStats> {
+  const res = await api.get<ApiSuccess<{ stats: DashboardStats }>>('/company/dashboard/stats');
+  return res.data.data.stats;
 }
 
 export async function getApplication(id: string): Promise<CompanyApplicationDetail> {

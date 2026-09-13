@@ -12,12 +12,12 @@ function closeSidebar() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50" dir="rtl">
+  <div class="min-h-screen bg-transparent" dir="rtl">
     <!-- Mobile Overlay -->
     <Transition name="fade">
       <div
         v-if="sidebarOpen"
-        class="fixed inset-0 z-40 bg-black/40 lg:hidden"
+        class="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm lg:hidden"
         @click="closeSidebar"
       />
     </Transition>
@@ -31,7 +31,7 @@ function closeSidebar() {
       <AppHeader @toggle-sidebar="sidebarOpen = !sidebarOpen" />
 
       <!-- Page Content -->
-      <main class="p-4 sm:p-6">
+      <main class="p-4 sm:p-6 lg:p-8">
         <div class="mx-auto max-w-7xl">
           <slot />
         </div>

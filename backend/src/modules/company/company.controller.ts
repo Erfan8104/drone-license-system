@@ -59,12 +59,11 @@ export async function createServiceArea(req: Request, res: Response) {
   throwIfInvalid(errors);
 
   const { name, geometry, centerLat, centerLng } = req.body;
-  const serviceArea = await companyService.createServiceArea(companyIdOf(req), {
-    name,
-    geometry,
-    centerLat,
-    centerLng,
-  });
+  const serviceArea = await companyService.createServiceArea(
+    companyIdOf(req),
+    { name, geometry, centerLat, centerLng },
+    req.user!.userId,
+  );
 
   res
     .status(201)
@@ -76,12 +75,12 @@ export async function updateServiceArea(req: Request, res: Response) {
   throwIfInvalid(errors);
 
   const { name, geometry, centerLat, centerLng } = req.body;
-  const serviceArea = await companyService.updateServiceArea(companyIdOf(req), req.params.id, {
-    name,
-    geometry,
-    centerLat,
-    centerLng,
-  });
+  const serviceArea = await companyService.updateServiceArea(
+    companyIdOf(req),
+    req.params.id,
+    { name, geometry, centerLat, centerLng },
+    req.user!.userId,
+  );
 
   res.status(200).json({
     success: true,
@@ -91,7 +90,7 @@ export async function updateServiceArea(req: Request, res: Response) {
 }
 
 export async function deleteServiceArea(req: Request, res: Response) {
-  await companyService.deleteServiceArea(companyIdOf(req), req.params.id);
+  await companyService.deleteServiceArea(companyIdOf(req), req.params.id, req.user!.userId);
   res.status(200).json({ success: true, data: null, message: 'محدوده فعالیت حذف شد.' });
 }
 
@@ -116,20 +115,17 @@ export async function updateServiceAreaStatus(req: Request, res: Response) {
 
 // ---------- Applications ----------
 
-export async function listApplications(req: Request, res: Response) {
-  const items = await companyService.listMyApplications(companyIdOf(req));
-  res
-    .status(200)
-    .json({ success: true, data: { items }, message: 'لیست درخواست‌های ارسال‌شده دریافت شد.' });
-}
-
 export async function getApplication(req: Request, res: Response) {
   const result = await companyService.getApplicationDetail(companyIdOf(req), req.params.id);
   res.status(200).json({ success: true, data: result, message: 'اطلاعات درخواست دریافت شد.' });
 }
 
 export async function viewApplication(req: Request, res: Response) {
-  const result = await companyService.viewApplication(companyIdOf(req), req.params.id);
+  const result = await companyService.viewApplication(
+    companyIdOf(req),
+    req.params.id,
+    req.user!.userId,
+  );
   res.status(200).json({ success: true, data: result, message: 'درخواست مشاهده شد.' });
 }
 
@@ -153,4 +149,43 @@ export async function rejectApplication(req: Request, res: Response) {
     req.user!.userId,
   );
   res.status(200).json({ success: true, data: result, message: 'درخواست با موفقیت رد شد.' });
+}
+
+/// ---------- Dashboard ----------
+
+export async function getDashboardStats(req: Request, res: Response) {
+  const stats = await companyService.getDashboardStats(companyIdOf(req));
+  res.status(200).json({
+    success: true,
+    data: { stats },
+    message: 'آمار داشبورد دریافت شد.',
+  });
+}
+
+// ---------- Applications (با Pagination و فیلتر) ----------
+
+export async function listApplications(req: Request, res: Response) {
+  const page = req.query.page ? Number(req.query.page) : 1;
+  const pageSize = req.query.pageSize ? Number(req.query.pageSize) : 10;
+  const status = (req.query.status as string) || null;
+  const search = (req.query.search as string) || null;
+
+  const validStatuses = ['PENDING', 'VIEWED', 'APPROVED', 'REJECTED', 'CLOSED'];
+  const statusFilter =
+    status && validStatuses.includes(status)
+      ? (status as 'PENDING' | 'VIEWED' | 'APPROVED' | 'REJECTED' | 'CLOSED')
+      : null;
+
+  const result = await companyService.listMyApplications(companyIdOf(req), {
+    page: Number.isFinite(page) ? page : 1,
+    pageSize: Number.isFinite(pageSize) ? pageSize : 10,
+    status: statusFilter,
+    search: search?.trim() || null,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: result,
+    message: 'لیست درخواست‌های ارسال‌شده دریافت شد.',
+  });
 }

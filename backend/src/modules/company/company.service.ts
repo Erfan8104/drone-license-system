@@ -57,8 +57,12 @@ export async function getServiceArea(companyId: string, id: string) {
   return assertServiceAreaOwnership(companyId, id);
 }
 
-export async function createServiceArea(companyId: string, input: ServiceAreaInput) {
-  return prisma.companyServiceArea.create({
+export async function createServiceArea(
+  companyId: string,
+  input: ServiceAreaInput,
+  actorUserId: string,
+) {
+  const created = await prisma.companyServiceArea.create({
     data: {
       companyId,
       name: input.name,
@@ -67,12 +71,27 @@ export async function createServiceArea(companyId: string, input: ServiceAreaInp
       centerLng: input.centerLng,
     },
   });
+
+  await recordAudit(prisma, {
+    actorUserId,
+    action: AUDIT_ACTIONS.SERVICE_AREA_CREATED,
+    entityType: 'CompanyServiceArea',
+    entityId: created.id,
+    metadata: { companyId },
+  });
+
+  return created;
 }
 
-export async function updateServiceArea(companyId: string, id: string, input: ServiceAreaInput) {
+export async function updateServiceArea(
+  companyId: string,
+  id: string,
+  input: ServiceAreaInput,
+  actorUserId: string,
+) {
   await assertServiceAreaOwnership(companyId, id);
 
-  return prisma.companyServiceArea.update({
+  const updated = await prisma.companyServiceArea.update({
     where: { id },
     data: {
       name: input.name,
@@ -81,11 +100,29 @@ export async function updateServiceArea(companyId: string, id: string, input: Se
       centerLng: input.centerLng,
     },
   });
+
+  await recordAudit(prisma, {
+    actorUserId,
+    action: AUDIT_ACTIONS.SERVICE_AREA_UPDATED,
+    entityType: 'CompanyServiceArea',
+    entityId: id,
+    metadata: { companyId },
+  });
+
+  return updated;
 }
 
-export async function deleteServiceArea(companyId: string, id: string) {
+export async function deleteServiceArea(companyId: string, id: string, actorUserId: string) {
   await assertServiceAreaOwnership(companyId, id);
   await prisma.companyServiceArea.delete({ where: { id } });
+
+  await recordAudit(prisma, {
+    actorUserId,
+    action: AUDIT_ACTIONS.SERVICE_AREA_DELETED,
+    entityType: 'CompanyServiceArea',
+    entityId: id,
+    metadata: { companyId },
+  });
 }
 
 // Phase 6 — فعال/غیرفعال کردن یک محدوده فعالیت توسط خود شرکت.
@@ -105,7 +142,10 @@ export async function updateServiceAreaStatus(
 
   await recordAudit(prisma, {
     actorUserId,
-    action: status === 'ACTIVE' ? AUDIT_ACTIONS.SERVICE_AREA_ACTIVATED : AUDIT_ACTIONS.SERVICE_AREA_DEACTIVATED,
+    action:
+      status === 'ACTIVE'
+        ? AUDIT_ACTIONS.SERVICE_AREA_ACTIVATED
+        : AUDIT_ACTIONS.SERVICE_AREA_DEACTIVATED,
     entityType: 'CompanyServiceArea',
     entityId: id,
     metadata: { companyId },
@@ -116,24 +156,18 @@ export async function updateServiceAreaStatus(
 
 // ===================== Applications (Dispatch Review) =====================
 
-// یک Company فقط Applicationهایی را می‌بیند که برای خودش Dispatch شده‌اند.
-export async function listMyApplications(companyId: string) {
-  const dispatches = await prisma.applicationDispatch.findMany({
-    where: { companyId },
-    include: {
-      application: {
-        include: {
-          applicant: { select: { id: true, fullName: true, phone: true, email: true } },
-          drone: true,
-          flightArea: true,
-        },
-      },
-    },
-    orderBy: { assignedAt: 'desc' },
-  });
-
-  return dispatches;
+// Bug fix: در Prisma schema نام relation کاربر روی LicenseApplication، «user» است
+// نه «applicant». API Contract فعلی Frontend انتظار کلید «applicant» را دارد، پس
+// relation درست (user) را query می‌کنیم و فقط در پاسخ به «applicant» تغییر نام می‌دهیم؛
+// نه Schema و نه Frontend Contract را تغییر نمی‌دهیم.
+function toApplicantShape<T extends { user: unknown }>(
+  application: T,
+): Omit<T, 'user'> & { applicant: T['user'] } {
+  const { user, ...rest } = application;
+  return { ...rest, applicant: user } as Omit<T, 'user'> & { applicant: T['user'] };
 }
+
+// یک Company فقط Applicationهایی را می‌بیند که برای خودش Dispatch شده‌اند.
 
 async function assertDispatchOwnership(companyId: string, applicationId: string) {
   const dispatch = await prisma.applicationDispatch.findUnique({
@@ -155,7 +189,7 @@ export async function getApplicationDetail(companyId: string, applicationId: str
   const application = await prisma.licenseApplication.findUnique({
     where: { id: applicationId },
     include: {
-      applicant: { select: { id: true, fullName: true, phone: true, email: true } },
+      user: { select: { id: true, fullName: true, phone: true, email: true } },
       drone: true,
       flightArea: true,
       approvedCompany: { select: { id: true, name: true } },
@@ -166,23 +200,42 @@ export async function getApplicationDetail(companyId: string, applicationId: str
     throw new AppError(404, 'APPLICATION_NOT_FOUND', 'درخواست یافت نشد.');
   }
 
-  return { application, dispatch };
+  return { application: toApplicantShape(application), dispatch };
 }
 
 // PENDING → VIEWED (فقط یک‌بار؛ اگر قبلاً VIEWED/APPROVED/REJECTED/CLOSED شده، دست نمی‌خورد)
-export async function viewApplication(companyId: string, applicationId: string) {
+export async function viewApplication(
+  companyId: string,
+  applicationId: string,
+  actorUserId: string,
+) {
   await assertDispatchOwnership(companyId, applicationId);
 
-  await prisma.applicationDispatch.updateMany({
+  const result = await prisma.applicationDispatch.updateMany({
     where: { applicationId, companyId, status: 'PENDING' },
     data: { status: 'VIEWED', viewedAt: new Date() },
   });
+
+  // فقط وقتی واقعاً انتقال PENDING→VIEWED رخ داده لاگ می‌زنیم، نه در هر بار باز کردن مجدد صفحه.
+  if (result.count > 0) {
+    await recordAudit(prisma, {
+      actorUserId,
+      action: AUDIT_ACTIONS.APPLICATION_VIEWED,
+      entityType: 'LicenseApplication',
+      entityId: applicationId,
+      metadata: { companyId },
+    });
+  }
 
   return getApplicationDetail(companyId, applicationId);
 }
 
 // Phase 5.5 — Approve: باید Atomic باشد تا از تأیید همزمان توسط چند شرکت جلوگیری شود.
-export async function approveApplication(companyId: string, applicationId: string, actorUserId: string) {
+export async function approveApplication(
+  companyId: string,
+  applicationId: string,
+  actorUserId: string,
+) {
   await assertDispatchOwnership(companyId, applicationId);
 
   const company = await prisma.company.findUnique({ where: { id: companyId } });
@@ -296,4 +349,83 @@ export async function rejectApplication(
   });
 
   return getApplicationDetail(companyId, applicationId);
+}
+
+// ===================== Dashboard Stats =====================
+
+export async function getDashboardStats(companyId: string) {
+  const [total, pending, viewed, approved, rejected] = await Promise.all([
+    prisma.applicationDispatch.count({ where: { companyId } }),
+    prisma.applicationDispatch.count({ where: { companyId, status: 'PENDING' } }),
+    prisma.applicationDispatch.count({ where: { companyId, status: 'VIEWED' } }),
+    prisma.applicationDispatch.count({ where: { companyId, status: 'APPROVED' } }),
+    prisma.applicationDispatch.count({ where: { companyId, status: 'REJECTED' } }),
+  ]);
+
+  return { total, pending, viewed, approved, rejected };
+}
+
+export interface ListApplicationsOptions {
+  page?: number;
+  pageSize?: number;
+  status?: 'PENDING' | 'VIEWED' | 'APPROVED' | 'REJECTED' | 'CLOSED' | null;
+  search?: string | null;
+}
+
+export async function listMyApplications(companyId: string, options: ListApplicationsOptions = {}) {
+  const page = Math.max(1, options.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 10));
+  const skip = (page - 1) * pageSize;
+
+  const where: any = { companyId };
+
+  if (options.status) {
+    where.status = options.status;
+  }
+
+  const q = options.search?.trim();
+  if (q) {
+    where.OR = [
+      { applicationId: { contains: q, mode: 'insensitive' } },
+      {
+        application: {
+          user: {
+            fullName: { contains: q, mode: 'insensitive' },
+          },
+        },
+      },
+    ];
+  }
+
+  const [dispatches, total] = await Promise.all([
+    prisma.applicationDispatch.findMany({
+      where,
+      include: {
+        application: {
+          include: {
+            user: { select: { id: true, fullName: true, phone: true, email: true } },
+            drone: true,
+            flightArea: true,
+          },
+        },
+      },
+      orderBy: { assignedAt: 'desc' },
+      skip,
+      take: pageSize,
+    }),
+    prisma.applicationDispatch.count({ where }),
+  ]);
+
+  const items = dispatches.map((d) => ({
+    ...d,
+    application: toApplicantShape(d.application),
+  }));
+
+  return {
+    items,
+    total,
+    page,
+    pageSize,
+    totalPages: Math.ceil(total / pageSize) || 1,
+  };
 }

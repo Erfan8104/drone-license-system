@@ -120,9 +120,9 @@ const documents = ref<
   },
   {
     id: 'activity-license',
-    name: 'مجوز فعالیت',
+    name: 'گواهینامه خلبان',
     description: 'مدرک مرتبط با فعالیت پروازی',
-    required: false,
+    required: true,
     uploaded: false,
   },
 ]);

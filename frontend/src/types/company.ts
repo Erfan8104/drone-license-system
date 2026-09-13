@@ -100,3 +100,21 @@ export interface CompanyApplicationDetail {
   };
   dispatch: ApplicationDispatch;
 }
+
+// Step 5: پاسخ Endpoint آمار داشبورد (GET /company/dashboard/stats)
+export interface DashboardStats {
+  total: number;
+  pending: number;
+  viewed: number;
+  approved: number;
+  rejected: number;
+}
+
+// Step 5: پاسخ Paginate‌شدهٔ GET /company/applications
+export interface PaginatedApplications {
+  items: ApplicationDispatch[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}

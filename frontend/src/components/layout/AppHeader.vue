@@ -36,14 +36,14 @@ const roleLabel = computed(() => {
 
 <template>
   <header
-    class="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm sm:px-6"
+    class="sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-slate-200/80 bg-white/80 px-4 shadow-[0_8px_30px_rgba(15,23,42,0.04)] backdrop-blur-xl sm:px-6 lg:px-8"
   >
     <!-- Right side -->
     <div class="flex items-center gap-3 sm:gap-4">
       <!-- Mobile Menu -->
       <button
         type="button"
-        class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition hover:bg-slate-50 lg:hidden"
+        class="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-cyan-200 hover:bg-cyan-50 hover:text-cyan-700 lg:hidden"
         aria-label="باز کردن منو"
         @click="emit('toggleSidebar')"
       >
@@ -52,7 +52,7 @@ const roleLabel = computed(() => {
 
       <!-- User -->
       <div
-        class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-600"
+        class="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-700 text-white shadow-lg shadow-cyan-900/15"
       >
         <UserCircle :size="24" />
       </div>
@@ -63,7 +63,7 @@ const roleLabel = computed(() => {
         </p>
 
         <div class="mt-1 flex items-center gap-2">
-          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 ring-4 ring-emerald-500/10" />
 
           <span class="text-xs text-slate-500">
             {{ roleLabel }}
@@ -75,7 +75,9 @@ const roleLabel = computed(() => {
     <!-- Left side -->
     <div class="flex items-center gap-3 sm:gap-6">
       <!-- Date -->
-      <div class="flex items-center gap-2 text-slate-500">
+      <div
+        class="hidden items-center gap-2 rounded-xl border border-slate-200/80 bg-white/70 px-3 py-2 text-slate-500 sm:flex"
+      >
         <CalendarDays :size="18" class="shrink-0" />
 
         <span class="hidden text-xs sm:inline sm:text-sm">
@@ -86,7 +88,7 @@ const roleLabel = computed(() => {
       <!-- Notification -->
       <button
         type="button"
-        class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+        class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-cyan-50 hover:text-cyan-700"
         aria-label="اعلان‌ها"
       >
         <Bell :size="20" />

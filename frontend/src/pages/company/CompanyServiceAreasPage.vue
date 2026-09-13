@@ -23,10 +23,10 @@ const hasArea = computed(() => !!geometry.value);
 
 function computeCenter(geo: GeoJsonPolygon): { lat: number; lng: number } {
   const ring = geo.coordinates[0].slice(0, -1);
-  const sum = ring.reduce(
-    (acc, [lng, lat]) => ({ lat: acc.lat + lat, lng: acc.lng + lng }),
-    { lat: 0, lng: 0 },
-  );
+  const sum = ring.reduce((acc, [lng, lat]) => ({ lat: acc.lat + lat, lng: acc.lng + lng }), {
+    lat: 0,
+    lng: 0,
+  });
   return { lat: sum.lat / ring.length, lng: sum.lng / ring.length };
 }
 
@@ -85,9 +85,10 @@ async function handleSave() {
     showForm.value = false;
   } catch (err: any) {
     const details = err?.response?.data?.error?.details;
-    errorMessage.value = Array.isArray(details) && details.length
-      ? details.map((d: any) => d.message).join(' | ')
-      : (err?.response?.data?.error?.message ?? 'ذخیره محدوده فعالیت با خطا مواجه شد.');
+    errorMessage.value =
+      Array.isArray(details) && details.length
+        ? details.map((d: any) => d.message).join(' | ')
+        : (err?.response?.data?.error?.message ?? 'ذخیره محدوده فعالیت با خطا مواجه شد.');
   } finally {
     saving.value = false;
   }
@@ -166,7 +167,10 @@ async function handleToggleStatus(area: CompanyServiceArea) {
 
     <div v-if="loading" class="text-gray-500 text-sm">در حال بارگذاری...</div>
 
-    <div v-else-if="companyStore.serviceAreas.length === 0 && !showForm" class="bg-white rounded-xl shadow p-8 text-center text-gray-400 text-sm">
+    <div
+      v-else-if="companyStore.serviceAreas.length === 0 && !showForm"
+      class="bg-white rounded-xl shadow p-8 text-center text-gray-400 text-sm"
+    >
       هنوز هیچ محدوده فعالیتی ثبت نکرده‌اید.
     </div>
 
@@ -174,26 +178,40 @@ async function handleToggleStatus(area: CompanyServiceArea) {
       <div
         v-for="area in companyStore.serviceAreas"
         :key="area.id"
-        class="bg-white rounded-xl shadow p-4 flex items-center justify-between"
+        class="bg-white rounded-xl shadow p-4 flex items-center justify-between gap-3"
       >
-        <div>
-          <p class="font-medium text-gray-800">{{ area.name }}</p>
-          <p class="text-xs mt-1" :class="area.status === 'ACTIVE' ? 'text-green-600' : 'text-gray-400'">
+        <div class="min-w-0">
+          <p class="font-medium text-gray-800 truncate">{{ area.name }}</p>
+          <p
+            class="text-xs mt-1 font-medium"
+            :class="area.status === 'ACTIVE' ? 'text-green-600' : 'text-gray-400'"
+          >
             {{ area.status === 'ACTIVE' ? 'فعال' : 'غیرفعال' }}
           </p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1 shrink-0">
           <button
+            type="button"
             @click="handleToggleStatus(area)"
-            class="text-gray-400 hover:text-primary-600 transition"
+            class="p-2 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition"
             :title="area.status === 'ACTIVE' ? 'غیرفعال‌سازی' : 'فعال‌سازی'"
           >
             <Power :size="18" />
           </button>
-          <button @click="openEditForm(area)" class="text-gray-400 hover:text-primary-600 transition" title="ویرایش">
+          <button
+            type="button"
+            @click="openEditForm(area)"
+            class="p-2 rounded-lg text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition"
+            title="ویرایش"
+          >
             <Pencil :size="18" />
           </button>
-          <button @click="handleDelete(area)" class="text-gray-400 hover:text-red-600 transition" title="حذف">
+          <button
+            type="button"
+            @click="handleDelete(area)"
+            class="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition"
+            title="حذف"
+          >
             <Trash2 :size="18" />
           </button>
         </div>
