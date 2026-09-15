@@ -87,7 +87,7 @@ function displayValue(value?: string) {
     <!-- اطلاعات هویتی -->
     <section class="overflow-hidden rounded-xl border border-gray-200 bg-white">
       <div class="border-b border-gray-100 bg-gray-50 px-4 py-3.5">
-        <h3 class="text-sm font-bold text-gray-800">اطلاعات هویتی</h3>
+        <h3 class="text-sm font-bold text-gray-800">مسئول پرواز</h3>
       </div>
 
       <div class="grid grid-cols-1 gap-5 p-5 md:grid-cols-2">

@@ -5,18 +5,19 @@ import type { Drone, DroneType } from '@/types/drone';
 export interface DroneFormInput {
   droneType: DroneType;
   model: string;
-  serialNumber: string;
+  serialNumber: string; // شماره سریال اصلی
+  bodySerialNumber: string; // شماره سریال بدنه
+  controllerSerialNumber: string; // شماره سریال کنترلر
   registrationNumber?: string;
   manufacturer: string;
-  weightKg: number;
-  maxAltitudeM: number;
+  weightKg?: number; // حالا اختیاری
+  maxAltitudeM?: number; // حالا اختیاری
   rangeKm?: number;
   serialImage?: File | null;
   propellerImages?: File[];
   overallImage?: File | null;
 }
 
-// آدرس ریشه سرور (بدون /api) برای نمایش تصاویر آپلودشده
 export function resolveAssetUrl(url: string): string {
   const base = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:4000/api').replace(
     /\/api\/?$/,
@@ -32,10 +33,10 @@ function buildFormData(input: Partial<DroneFormInput>): FormData {
     'droneType',
     'model',
     'serialNumber',
+    'bodySerialNumber',
+    'controllerSerialNumber',
     'registrationNumber',
     'manufacturer',
-    'weightKg',
-    'maxAltitudeM',
     'rangeKm',
   ];
 
@@ -46,15 +47,13 @@ function buildFormData(input: Partial<DroneFormInput>): FormData {
     }
   });
 
-  if (input.serialImage) {
-    formData.append('serialImage', input.serialImage);
-  }
-  if (input.overallImage) {
-    formData.append('overallImage', input.overallImage);
-  }
-  (input.propellerImages ?? []).forEach((file) => {
-    formData.append('propellerImages', file);
-  });
+  // وزن و ارتفاع فقط اگر مقدار داشته باشند
+  if (input.weightKg !== undefined) formData.append('weightKg', String(input.weightKg));
+  if (input.maxAltitudeM !== undefined) formData.append('maxAltitudeM', String(input.maxAltitudeM));
+
+  if (input.serialImage) formData.append('serialImage', input.serialImage);
+  if (input.overallImage) formData.append('overallImage', input.overallImage);
+  (input.propellerImages ?? []).forEach((file) => formData.append('propellerImages', file));
 
   return formData;
 }

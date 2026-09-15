@@ -36,9 +36,7 @@ export const useDronesStore = defineStore('drones', () => {
   async function removeDroneImage(droneId: string, imageId: string) {
     await dronesService.deleteDroneImage(droneId, imageId);
     const drone = drones.value.find((d) => d.id === droneId);
-    if (drone) {
-      drone.images = drone.images.filter((img) => img.id !== imageId);
-    }
+    if (drone) drone.images = drone.images.filter((img) => img.id !== imageId);
   }
 
   async function removeDrone(id: string) {

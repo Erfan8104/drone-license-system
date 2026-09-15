@@ -18,7 +18,9 @@
     "lucide-vue-next": "^0.400.0",
     "pinia": "^2.1.7",
     "vue": "^3.4.31",
-    "vue-router": "^4.4.0"
+    "vue-router": "^4.4.0",
+    "vue3-jalali-date-picker": "^1.0.0",
+    "vue3-persian-datetime-picker": "^1.2.2"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.12",

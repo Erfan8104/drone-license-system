@@ -8,10 +8,12 @@ export interface DroneInput {
   droneType: string;
   model: string;
   serialNumber: string;
+  bodySerialNumber: string;
+  controllerSerialNumber: string;
   registrationNumber?: string | null;
   manufacturer: string;
-  weightKg: number;
-  maxAltitudeM: number;
+  weightKg?: number | null;
+  maxAltitudeM?: number | null;
   rangeKm?: number | null;
 }
 
@@ -44,34 +46,46 @@ export async function getDroneById(ownerId: string, droneId: string) {
 
 async function assertUniqueFields(
   serialNumber?: string,
+  bodySerialNumber?: string,
+  controllerSerialNumber?: string,
   registrationNumber?: string | null,
   excludeId?: string,
 ) {
-  if (serialNumber) {
-    const existing = await prisma.drone.findUnique({ where: { serialNumber } });
-    if (existing && existing.id !== excludeId) {
-      throw new AppError(409, 'SERIAL_NUMBER_TAKEN', 'این شماره سریال قبلاً ثبت شده است.');
-    }
-  }
-  if (registrationNumber) {
-    const existing = await prisma.drone.findUnique({ where: { registrationNumber } });
-    if (existing && existing.id !== excludeId) {
-      throw new AppError(409, 'REGISTRATION_NUMBER_TAKEN', 'این شماره ثبت قبلاً ثبت شده است.');
+  const checks = [
+    { field: 'serialNumber', value: serialNumber },
+    { field: 'bodySerialNumber', value: bodySerialNumber },
+    { field: 'controllerSerialNumber', value: controllerSerialNumber },
+    { field: 'registrationNumber', value: registrationNumber },
+  ];
+
+  for (const check of checks) {
+    if (check.value) {
+      const existing = await prisma.drone.findUnique({
+        where: { [check.field]: check.value },
+      });
+      if (existing && existing.id !== excludeId) {
+        throw new AppError(409, 'UNIQUE_VIOLATION', `این ${check.field} قبلاً ثبت شده است.`);
+      }
     }
   }
 }
 
 export async function createDrone(ownerId: string, input: DroneInput, images: DroneImageInput[]) {
-  await assertUniqueFields(input.serialNumber, input.registrationNumber);
+  await assertUniqueFields(
+    input.serialNumber,
+    input.bodySerialNumber,
+    input.controllerSerialNumber,
+    input.registrationNumber,
+  );
 
   return prisma.drone.create({
     data: {
       ...input,
       ownerId,
+      weightKg: input.weightKg ?? null,
+      maxAltitudeM: input.maxAltitudeM ?? null,
       images: images.length
-        ? {
-            create: images.map((img) => ({ type: img.type, url: img.url })),
-          }
+        ? { create: images.map((img) => ({ type: img.type, url: img.url })) }
         : undefined,
     },
     include: { images: true },
@@ -84,16 +98,22 @@ export async function updateDrone(
   input: Partial<DroneInput>,
   newImages: DroneImageInput[],
 ) {
-  // بررسی مالکیت
   await getDroneById(ownerId, droneId);
-  await assertUniqueFields(input.serialNumber, input.registrationNumber, droneId);
+  await assertUniqueFields(
+    input.serialNumber,
+    input.bodySerialNumber,
+    input.controllerSerialNumber,
+    input.registrationNumber,
+    droneId,
+  );
 
   return prisma.drone.update({
     where: { id: droneId },
     data: {
       ...input,
-      // هرگونه ویرایش، وضعیت تأیید پهپاد را به «در انتظار بررسی» بازمی‌گرداند
       verificationStatus: 'PENDING',
+      weightKg: input.weightKg ?? null,
+      maxAltitudeM: input.maxAltitudeM ?? null,
       images: newImages.length
         ? { create: newImages.map((img) => ({ type: img.type, url: img.url })) }
         : undefined,
@@ -111,7 +131,6 @@ export async function deleteDroneImage(ownerId: string, droneId: string, imageId
 
   await prisma.droneImage.delete({ where: { id: imageId } });
 
-  // حذف فایل فیزیکی (در صورت خطا، فرآیند را متوقف نمی‌کنیم)
   const filePath = path.join(process.cwd(), image.url.replace(/^\//, ''));
   fs.unlink(filePath, () => {});
 }
@@ -120,7 +139,6 @@ export async function deleteDrone(ownerId: string, droneId: string) {
   const drone = await getDroneById(ownerId, droneId);
   await prisma.drone.delete({ where: { id: droneId } });
 
-  // پاک‌سازی پوشه‌ی تصاویر این پهپاد در صورت وجود (best-effort)
   drone.images.forEach((image) => {
     const filePath = path.join(process.cwd(), image.url.replace(/^\//, ''));
     fs.unlink(filePath, () => {});

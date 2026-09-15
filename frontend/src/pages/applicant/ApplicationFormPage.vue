@@ -594,26 +594,18 @@ async function handleSubmitApplication() {
   submitting.value = true;
 
   try {
-    let id = activeApplicationId.value;
+    // 1. ایجاد یک درخواست جدید
+    const created = await applicationsService.createApplication(buildPayload());
 
-    if (!id) {
-      // هنوز پیش‌نویسی ساخته نشده؛ همینجا و به‌صورت خودکار ساخته می‌شود
-      const created = await applicationsService.createApplication(buildPayload());
+    const id = created.id;
 
-      id = created.id;
-      activeApplicationId.value = id;
-
-      // آدرس صفحه را هم به‌روزرسانی می‌کنیم تا در صورت رفرش، درخواست گم نشود
-      router.replace(`/applications/${id}`);
-    } else {
-      // پیش‌نویس از قبل وجود دارد؛ فقط به‌روزرسانی می‌شود
-      await applicationsService.updateApplication(id, buildPayload());
-    }
-
+    // 2. ذخیره محدوده پرواز
     await saveFlightArea(id);
 
+    // 3. ارسال نهایی درخواست
     await applicationsService.submitApplication(id);
 
+    // 4. بازگشت به لیست درخواست‌ها
     router.push('/applications');
   } catch (err: any) {
     errorMessage.value = extractError(err, 'ارسال درخواست با خطا مواجه شد.');

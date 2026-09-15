@@ -20,6 +20,8 @@ export function validateDroneInput(body: Record<string, unknown>, isUpdate = fal
     droneType,
     model,
     serialNumber,
+    bodySerialNumber,
+    controllerSerialNumber,
     registrationNumber,
     manufacturer,
     weightKg,
@@ -40,6 +42,16 @@ export function validateDroneInput(body: Record<string, unknown>, isUpdate = fal
   if (!isUpdate || serialNumber !== undefined) {
     if (typeof serialNumber !== 'string' || serialNumber.trim().length < 3) {
       errors.push({ field: 'serialNumber', message: 'شماره سریال معتبر نیست.' });
+    }
+  }
+  if (!isUpdate || bodySerialNumber !== undefined) {
+    if (typeof bodySerialNumber !== 'string' || bodySerialNumber.trim().length < 3) {
+      errors.push({ field: 'bodySerialNumber', message: 'شماره سریال بدنه معتبر نیست.' });
+    }
+  }
+  if (!isUpdate || controllerSerialNumber !== undefined) {
+    if (typeof controllerSerialNumber !== 'string' || controllerSerialNumber.trim().length < 3) {
+      errors.push({ field: 'controllerSerialNumber', message: 'شماره سریال کنترلر معتبر نیست.' });
     }
   }
   if (

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import JalaliDateTimePicker from 'vue3-persian-datetime-picker';
 
 import ApplicationStepHeader from '@/components/application/ApplicationStepHeader.vue';
 
@@ -34,16 +35,12 @@ const emit = defineEmits<{
 const activityTypes = computed(() => Object.keys(ACTIVITY_TYPE_LABELS) as ActivityType[]);
 
 const selectedActivityLabel = computed(() => {
-  if (!props.activityType) {
-    return 'انتخاب نشده';
-  }
-
+  if (!props.activityType) return 'انتخاب نشده';
   return ACTIVITY_TYPE_LABELS[props.activityType] ?? props.activityType;
 });
 
 function updateAltitude(event: Event) {
   const value = Number((event.target as HTMLInputElement).value);
-
   emit('update:maxAltitudeM', Number.isFinite(value) ? value : 0);
 }
 </script>
@@ -56,14 +53,10 @@ function updateAltitude(event: Event) {
       description="نوع فعالیت و جزئیات پرواز مورد نظر خود را وارد کنید."
     />
 
-    <!-- ================================================================ -->
-    <!-- Activity Type                                                     -->
-    <!-- ================================================================ -->
-
+    <!-- نوع فعالیت -->
     <section>
       <div class="mb-3">
         <h3 class="text-sm font-semibold text-gray-800">نوع فعالیت</h3>
-
         <p class="mt-1 text-xs text-gray-500">
           نوع فعالیتی که برای آن درخواست مجوز دارید انتخاب کنید.
         </p>
@@ -78,7 +71,6 @@ function updateAltitude(event: Event) {
             activityType === type
               ? 'border-primary-500 bg-primary-50 ring-1 ring-primary-500'
               : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50',
-
             readOnly ? 'cursor-default' : '',
           ]"
         >
@@ -148,29 +140,23 @@ function updateAltitude(event: Event) {
       </p>
     </section>
 
-    <!-- ================================================================ -->
-    <!-- Date / Altitude                                                    -->
-    <!-- ================================================================ -->
-
+    <!-- تاریخ و ارتفاع (تقویم شمسی) -->
     <section class="mt-7">
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <!-- Date -->
         <div>
-          <label for="flight-date" class="mb-1.5 block text-sm font-medium text-gray-700">
+          <label class="mb-1.5 block text-sm font-medium text-gray-700">
             تاریخ پرواز
             <span class="text-red-500">*</span>
           </label>
 
-          <input
-            id="flight-date"
-            type="date"
-            :value="flightDate"
+          <!-- حل ارور: v-bind + v-on -->
+          <JalaliDateTimePicker
+            :model-value="flightDate"
+            :locale="'fa'"
+            :firstDayOfWeek="6"
             :disabled="readOnly"
-            class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100 disabled:cursor-not-allowed disabled:bg-gray-100"
-            :class="
-              errors.flightDate ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : ''
-            "
-            @input="emit('update:flightDate', ($event.target as HTMLInputElement).value)"
+            class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
+            @update:model-value="emit('update:flightDate', $event)"
           />
 
           <p v-if="errors.flightDate" class="mt-1.5 text-xs text-red-600">
@@ -178,16 +164,14 @@ function updateAltitude(event: Event) {
           </p>
         </div>
 
-        <!-- Altitude -->
         <div>
-          <label for="max-altitude" class="mb-1.5 block text-sm font-medium text-gray-700">
+          <label class="mb-1.5 block text-sm font-medium text-gray-700">
             حداکثر ارتفاع پرواز
             <span class="text-red-500">*</span>
           </label>
 
           <div class="relative">
             <input
-              id="max-altitude"
               type="number"
               min="1"
               max="120"
@@ -199,7 +183,6 @@ function updateAltitude(event: Event) {
               "
               @input="updateAltitude"
             />
-
             <span
               class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400"
             >
@@ -210,42 +193,31 @@ function updateAltitude(event: Event) {
           <p v-if="errors.maxAltitudeM" class="mt-1.5 text-xs text-red-600">
             {{ errors.maxAltitudeM }}
           </p>
-
-          <p v-else class="mt-1.5 text-xs text-gray-400">
-            حداکثر ارتفاع مجاز در این فرم ۱۲۰ متر است.
-          </p>
+          <p v-else class="mt-1.5 text-xs text-gray-400">حداکثر ارتفاع مجاز ۱۲۰ متر است.</p>
         </div>
       </div>
     </section>
 
-    <!-- ================================================================ -->
-    <!-- Time Range                                                         -->
-    <!-- ================================================================ -->
-
+    <!-- ساعت‌ها -->
     <section class="mt-7">
       <div class="mb-3">
         <h3 class="text-sm font-semibold text-gray-800">بازه زمانی پرواز</h3>
-
         <p class="mt-1 text-xs text-gray-500">زمان شروع و پایان فعالیت را مشخص کنید.</p>
       </div>
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <!-- From -->
         <div>
-          <label for="flight-time-from" class="mb-1.5 block text-sm font-medium text-gray-700">
+          <label class="mb-1.5 block text-sm font-medium text-gray-700">
             ساعت شروع
             <span class="text-red-500">*</span>
           </label>
 
           <input
-            id="flight-time-from"
             type="time"
+            lang="fa"
             :value="flightTimeFrom"
             :disabled="readOnly"
             class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100 disabled:cursor-not-allowed disabled:bg-gray-100"
-            :class="
-              errors.flightTimeFrom ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : ''
-            "
             @input="emit('update:flightTimeFrom', ($event.target as HTMLInputElement).value)"
           />
 
@@ -254,22 +226,18 @@ function updateAltitude(event: Event) {
           </p>
         </div>
 
-        <!-- To -->
         <div>
-          <label for="flight-time-to" class="mb-1.5 block text-sm font-medium text-gray-700">
+          <label class="mb-1.5 block text-sm font-medium text-gray-700">
             ساعت پایان
             <span class="text-red-500">*</span>
           </label>
 
           <input
-            id="flight-time-to"
             type="time"
+            lang="fa"
             :value="flightTimeTo"
             :disabled="readOnly"
             class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-700 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100 disabled:cursor-not-allowed disabled:bg-gray-100"
-            :class="
-              errors.flightTimeTo ? 'border-red-300 focus:border-red-500 focus:ring-red-100' : ''
-            "
             @input="emit('update:flightTimeTo', ($event.target as HTMLInputElement).value)"
           />
 
@@ -280,72 +248,47 @@ function updateAltitude(event: Event) {
       </div>
     </section>
 
-    <!-- ================================================================ -->
-    <!-- Description                                                        -->
-    <!-- ================================================================ -->
-
+    <!-- توضیحات -->
     <section class="mt-7">
-      <label for="flight-description" class="mb-1.5 block text-sm font-medium text-gray-700">
-        توضیحات
-      </label>
-
+      <label class="mb-1.5 block text-sm font-medium text-gray-700">توضیحات</label>
       <textarea
-        id="flight-description"
         :value="description"
         rows="5"
         maxlength="2000"
         :disabled="readOnly"
-        placeholder="در صورت نیاز توضیحات تکمیلی مربوط به عملیات پروازی را وارد کنید..."
+        placeholder="در صورت نیاز توضیحات تکمیلی..."
         class="w-full resize-none rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm leading-6 text-gray-700 outline-none transition placeholder:text-gray-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 disabled:cursor-not-allowed disabled:bg-gray-100"
         @input="emit('update:description', ($event.target as HTMLTextAreaElement).value)"
       ></textarea>
 
       <div class="mt-1 flex items-center justify-between">
         <p class="text-xs text-gray-400">توضیحات اختیاری است.</p>
-
-        <span class="text-xs text-gray-400"> {{ description.length }} / ۲۰۰۰ </span>
+        <span class="text-xs text-gray-400">{{ description.length }} / ۲۰۰۰</span>
       </div>
     </section>
 
-    <!-- ================================================================ -->
-    <!-- Summary                                                            -->
-    <!-- ================================================================ -->
-
+    <!-- خلاصه -->
     <section class="mt-7 rounded-xl border border-gray-100 bg-gray-50 p-4">
-      <div class="mb-3">
-        <h3 class="text-sm font-semibold text-gray-800">خلاصه اطلاعات پرواز</h3>
-      </div>
-
+      <h3 class="text-sm font-semibold text-gray-800 mb-3">خلاصه اطلاعات پرواز</h3>
       <div class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <p class="text-xs text-gray-400">نوع فعالیت</p>
-
-          <p class="mt-1 font-medium text-gray-700">
-            {{ selectedActivityLabel }}
-          </p>
+          <p class="mt-1 font-medium text-gray-700">{{ selectedActivityLabel }}</p>
         </div>
-
         <div>
           <p class="text-xs text-gray-400">تاریخ</p>
-
-          <p class="mt-1 font-medium text-gray-700">
-            {{ flightDate || 'انتخاب نشده' }}
-          </p>
+          <p class="mt-1 font-medium text-gray-700">{{ flightDate || 'انتخاب نشده' }}</p>
         </div>
-
         <div>
           <p class="text-xs text-gray-400">زمان</p>
-
           <p class="mt-1 font-medium text-gray-700">
             {{
               flightTimeFrom && flightTimeTo ? `${flightTimeFrom} تا ${flightTimeTo}` : 'مشخص نشده'
             }}
           </p>
         </div>
-
         <div>
           <p class="text-xs text-gray-400">حداکثر ارتفاع</p>
-
           <p class="mt-1 font-medium text-gray-700">{{ maxAltitudeM || '-' }} متر</p>
         </div>
       </div>
