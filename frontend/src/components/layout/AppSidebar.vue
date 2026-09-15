@@ -198,7 +198,13 @@ function logout() {
 
           <button
             type="button"
-            class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-blue-100 transition hover:bg-white/10"
+            class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm transition"
+            :class="
+              isActive('/help')
+                ? 'bg-gradient-to-l from-cyan-500 to-blue-600 text-white shadow-lg shadow-blue-950/30'
+                : 'text-blue-100 hover:bg-white/10 hover:text-white'
+            "
+            @click="navigate('/help')"
           >
             <HelpCircle :size="20" />
             <span>راهنما</span>
@@ -207,6 +213,7 @@ function logout() {
       </div>
     </nav>
 
+    <!-- Support -->
     <!-- Support -->
     <div class="px-3 pb-3">
       <div
@@ -219,11 +226,14 @@ function logout() {
             <HelpCircle :size="19" />
           </div>
 
-          <div>
+          <button
+            type="button"
+            class="text-right transition hover:opacity-80"
+            @click="navigate('/help')"
+          >
             <p class="text-xs font-bold">مرکز پشتیبانی</p>
-
             <p class="mt-1 text-[10px] text-blue-300">شنبه تا پنجشنبه</p>
-          </div>
+          </button>
         </div>
 
         <p class="mt-3 text-sm font-bold tracking-wide">۰۲۱-۴۱۱۲۴</p>

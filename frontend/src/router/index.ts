@@ -38,6 +38,12 @@ const router = createRouter({
       meta: { requiresAuth: true, roles: ['APPLICANT'] },
     },
     {
+      path: '/help',
+      name: 'help',
+      component: () => import('@/pages/applicant/HelpPage.vue'),
+      meta: { requiresAuth: true, roles: ['APPLICANT'] },
+    },
+    {
       path: '/drones',
       name: 'drones',
       component: () => import('@/pages/applicant/DroneListPage.vue'),

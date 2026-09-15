@@ -35,6 +35,11 @@ enum DroneImageType {
   OVERALL
 }
 
+enum FriendImageType {
+  NATIONAL_ID_CARD
+  LICENSE
+}
+
 enum ActivityType {
   AERIAL_PHOTOGRAPHY
   AGRICULTURE
@@ -97,6 +102,7 @@ model User {
   applicantProfile ApplicantProfile?
   drones           Drone[]
   applications     LicenseApplication[]
+  friends          Friend[]
 
   companyId String?
   company   Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
@@ -128,22 +134,22 @@ model ApplicantProfile {
 }
 
 model Drone {
-  id                    String                  @id @default(uuid())
-  ownerId               String
-  owner                 User                    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  droneType             DroneType               @default(OTHER)
-  model                 String
-  serialNumber          String                  @unique
-  bodySerialNumber      String                  @unique
+  id                     String                  @id @default(uuid())
+  ownerId                String
+  owner                  User                    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  droneType              DroneType               @default(OTHER)
+  model                  String
+  serialNumber           String                  @unique
+  bodySerialNumber       String                  @unique
   controllerSerialNumber String                  @unique
-  registrationNumber    String?                 @unique
-  manufacturer          String
-  weightKg              Float?
-  maxAltitudeM          Int?
-  rangeKm               Float?
-  verificationStatus    DroneVerificationStatus @default(PENDING)
-  createdAt             DateTime                @default(now())
-  updatedAt             DateTime                @updatedAt
+  registrationNumber     String?                 @unique
+  manufacturer           String
+  weightKg               Float?
+  maxAltitudeM           Int?
+  rangeKm                Float?
+  verificationStatus     DroneVerificationStatus @default(PENDING)
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
 
   applications LicenseApplication[]
   images       DroneImage[]
@@ -163,6 +169,56 @@ model DroneImage {
   @@index([droneId])
   @@index([droneId, type])
   @@map("drone_images")
+}
+
+// ====================== دوستان (هم‌تیمی‌ها) ======================
+
+model Friend {
+  id         String   @id @default(uuid())
+  ownerId    String
+  owner      User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  firstName  String
+  lastName   String
+  nationalId String
+  birthDate  DateTime
+  phone      String
+  address    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  images       FriendImage[]
+  teamMemberOf ApplicationTeamMember[]
+
+  @@unique([ownerId, nationalId])
+  @@index([ownerId])
+  @@map("friends")
+}
+
+model FriendImage {
+  id        String          @id @default(uuid())
+  friendId  String
+  friend    Friend          @relation(fields: [friendId], references: [id], onDelete: Cascade)
+  type      FriendImageType
+  url       String
+  createdAt DateTime        @default(now())
+
+  @@index([friendId])
+  @@index([friendId, type])
+  @@map("friend_images")
+}
+
+model ApplicationTeamMember {
+  id            String             @id @default(uuid())
+  applicationId String
+  application   LicenseApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  friendId      String
+  friend        Friend             @relation(fields: [friendId], references: [id], onDelete: Cascade)
+  createdAt     DateTime           @default(now())
+
+  @@unique([applicationId, friendId])
+  @@index([applicationId])
+  @@index([friendId])
+  @@map("application_team_members")
 }
 
 model LicenseApplication {
@@ -185,7 +241,8 @@ model LicenseApplication {
 
   flightArea FlightArea?
 
-  dispatches ApplicationDispatch[]
+  dispatches   ApplicationDispatch[]
+  teamMembers  ApplicationTeamMember[]
 
   approvedCompanyId String?
   approvedCompany   Company? @relation("ApprovedCompanyApplications", fields: [approvedCompanyId], references: [id], onDelete: SetNull)
@@ -236,16 +293,16 @@ model Company {
 }
 
 model CompanyServiceArea {
-  id        String             @id @default(uuid())
+  id        String            @id @default(uuid())
   companyId String
-  company   Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  company   Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
   name      String
   geometry  Json
   centerLat Float
   centerLng Float
-  status    ServiceAreaStatus  @default(ACTIVE)
-  createdAt DateTime           @default(now())
-  updatedAt DateTime           @updatedAt
+  status    ServiceAreaStatus @default(ACTIVE)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
 
   @@index([companyId])
   @@index([status])
@@ -261,10 +318,10 @@ model ApplicationDispatch {
   status        DispatchStatus     @default(PENDING)
   assignedAt    DateTime           @default(now())
   viewedAt      DateTime?
-  reviewedAt   DateTime?
-  reviewNote   String?
-  createdAt    DateTime             @default(now())
-  updatedAt    DateTime             @updatedAt
+  reviewedAt    DateTime?
+  reviewNote    String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
 
   @@unique([applicationId, companyId])
   @@index([applicationId])
@@ -293,15 +350,15 @@ model AuditLog {
 // ====================== RELATION MODELS ======================
 
 model DroneFriend {
-  id          String          @id @default(uuid())
+  id          String           @id @default(uuid())
   applicantId String
   applicant   ApplicantProfile @relation("ApplicantFriends", fields: [applicantId], references: [userId], onDelete: Cascade)
   friendId    String
-  friend      User            @relation("FriendUser", fields: [friendId], references: [id], onDelete: Cascade)
-  relation    RelationType    @default(FRIEND)
+  friend      User             @relation("FriendUser", fields: [friendId], references: [id], onDelete: Cascade)
+  relation    RelationType     @default(FRIEND)
   note        String?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
   @@unique([applicantId, friendId])
   @@index([applicantId])

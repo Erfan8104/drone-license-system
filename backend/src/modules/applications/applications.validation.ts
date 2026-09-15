@@ -18,7 +18,7 @@ const ACTIVITY_TYPES = [
 // Validation مربوط به ایجاد/ویرایش DRAFT: فیلدها اختیاری هستند (چون Draft می‌تواند ناقص باشد).
 export function validateDraftInput(body: Record<string, unknown>): FieldError[] {
   const errors: FieldError[] = [];
-  const { droneId, activityType, maxAltitudeM } = body;
+  const { droneId, activityType, maxAltitudeM, teamMemberIds } = body;
 
   if (droneId !== undefined && (typeof droneId !== 'string' || droneId.trim().length === 0)) {
     errors.push({ field: 'droneId', message: 'شناسه پهپاد نامعتبر است.' });
@@ -32,6 +32,17 @@ export function validateDraftInput(body: Record<string, unknown>): FieldError[] 
     const value = Number(maxAltitudeM);
     if (Number.isNaN(value) || value <= 0 || value > 120) {
       errors.push({ field: 'maxAltitudeM', message: 'ارتفاع پرواز باید بین ۱ تا ۱۲۰ متر باشد.' });
+    }
+  }
+
+  // هم‌تیمی‌ها اختیاری هستند؛ در صورت ارسال، باید آرایه‌ای از شناسه‌های رشته‌ای باشند.
+  if (teamMemberIds !== undefined) {
+    const isValidArray =
+      Array.isArray(teamMemberIds) &&
+      teamMemberIds.every((id) => typeof id === 'string' && id.trim().length > 0);
+
+    if (!isValidArray) {
+      errors.push({ field: 'teamMemberIds', message: 'لیست هم‌تیمی‌ها نامعتبر است.' });
     }
   }
 
@@ -50,11 +61,18 @@ export function validateSubmitReadiness(app: {
   const errors: FieldError[] = [];
 
   if (!app.droneId) errors.push({ field: 'droneId', message: 'انتخاب پهپاد الزامی است.' });
-  if (!app.activityType) errors.push({ field: 'activityType', message: 'انتخاب نوع فعالیت الزامی است.' });
+  if (!app.activityType)
+    errors.push({ field: 'activityType', message: 'انتخاب نوع فعالیت الزامی است.' });
   if (!app.flightDate) errors.push({ field: 'flightDate', message: 'تاریخ پرواز الزامی است.' });
-  if (!app.flightTimeFrom) errors.push({ field: 'flightTimeFrom', message: 'ساعت شروع پرواز الزامی است.' });
-  if (!app.flightTimeTo) errors.push({ field: 'flightTimeTo', message: 'ساعت پایان پرواز الزامی است.' });
-  if (!app.maxAltitudeM) errors.push({ field: 'maxAltitudeM', message: 'ارتفاع پرواز الزامی است.' });
+  if (!app.flightTimeFrom)
+    errors.push({ field: 'flightTimeFrom', message: 'ساعت شروع پرواز الزامی است.' });
+  if (!app.flightTimeTo)
+    errors.push({ field: 'flightTimeTo', message: 'ساعت پایان پرواز الزامی است.' });
+  if (!app.maxAltitudeM)
+    errors.push({ field: 'maxAltitudeM', message: 'ارتفاع پرواز الزامی است.' });
+
+  // توجه: انتخاب هم‌تیمی الزامی نیست؛ اگر بخواهی اجباری شود،
+  // اینجا یک شرط برای حداقل یک عضو تیم اضافه کن.
 
   return errors;
 }

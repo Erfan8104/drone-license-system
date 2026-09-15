@@ -12,6 +12,7 @@ export interface DraftInput {
   flightTimeFrom?: string;
   flightTimeTo?: string;
   maxAltitudeM?: number;
+  teamMemberIds?: string[];
 }
 
 export interface CreateApplicationInput {
@@ -26,12 +27,22 @@ export interface CreateApplicationInput {
   applicantCity?: string;
   applicantPostalCode?: string;
   applicantAddress?: string;
+  teamMemberIds?: string[];
   flightArea?: {
     geometry: any;
     centerLat: number;
     centerLng: number;
   };
 }
+
+// شامل استاندارد هم‌تیمی‌ها برای نمایش کامل در فرانت (فرم بازبینی، ویرایش و ...)
+const teamMembersInclude = {
+  teamMembers: {
+    include: {
+      friend: { include: { images: true } },
+    },
+  },
+} as const;
 
 // اطمینان از این‌که پهپاد متعلق به همان متقاضی است.
 async function assertDroneOwnership(userId: string, droneId: string) {
@@ -42,7 +53,31 @@ async function assertDroneOwnership(userId: string, droneId: string) {
   return drone;
 }
 
+// اطمینان از این‌که تمام دوستان انتخاب‌شده متعلق به همان متقاضی هستند.
+async function assertFriendsOwnership(userId: string, friendIds: string[]) {
+  if (friendIds.length === 0) return;
+
+  const uniqueIds = Array.from(new Set(friendIds));
+  const friends = await prisma.friend.findMany({
+    where: { id: { in: uniqueIds }, ownerId: userId },
+    select: { id: true },
+  });
+
+  if (friends.length !== uniqueIds.length) {
+    throw new AppError(
+      404,
+      'FRIEND_NOT_FOUND',
+      'یک یا چند هم‌تیمی انتخاب‌شده یافت نشد یا متعلق به شما نیست.',
+    );
+  }
+}
+
 export async function createLicenseApplication(data: CreateApplicationInput) {
+  const teamMemberIds = data.teamMemberIds ?? [];
+  if (teamMemberIds.length) {
+    await assertFriendsOwnership(data.userId, teamMemberIds);
+  }
+
   return await prisma.$transaction(async (tx) => {
     const application = await tx.licenseApplication.create({
       data: {
@@ -58,6 +93,9 @@ export async function createLicenseApplication(data: CreateApplicationInput) {
         applicantPostalCode: data.applicantPostalCode,
         applicantAddress: data.applicantAddress,
         status: 'SUBMITTED',
+        teamMembers: teamMemberIds.length
+          ? { create: teamMemberIds.map((friendId) => ({ friendId })) }
+          : undefined,
       },
     });
 
@@ -112,6 +150,7 @@ export async function getApplicationById(userId: string, id: string) {
       drone: true,
       approvedCompany: { select: { id: true, name: true } },
       flightArea: true,
+      ...teamMembersInclude,
     },
   });
   if (!application) {
@@ -125,6 +164,11 @@ export async function createDraft(userId: string, input: DraftInput) {
     await assertDroneOwnership(userId, input.droneId);
   }
 
+  const teamMemberIds = input.teamMemberIds ?? [];
+  if (teamMemberIds.length) {
+    await assertFriendsOwnership(userId, teamMemberIds);
+  }
+
   return prisma.licenseApplication.create({
     data: {
       userId,
@@ -136,7 +180,11 @@ export async function createDraft(userId: string, input: DraftInput) {
       flightTimeTo: input.flightTimeTo,
       maxAltitudeM: input.maxAltitudeM,
       status: 'DRAFT',
+      teamMembers: teamMemberIds.length
+        ? { create: teamMemberIds.map((friendId) => ({ friendId })) }
+        : undefined,
     },
+    include: teamMembersInclude,
   });
 }
 
@@ -145,6 +193,12 @@ export async function updateDraft(userId: string, id: string, input: DraftInput)
 
   if (input.droneId) {
     await assertDroneOwnership(userId, input.droneId);
+  }
+
+  // undefined یعنی «دست نزن»؛ آرایه (حتی خالی) یعنی «کل لیست را با این جایگزین کن».
+  const teamMemberIds = input.teamMemberIds;
+  if (teamMemberIds !== undefined && teamMemberIds.length) {
+    await assertFriendsOwnership(userId, teamMemberIds);
   }
 
   return prisma.licenseApplication.update({
@@ -157,7 +211,15 @@ export async function updateDraft(userId: string, id: string, input: DraftInput)
       flightTimeFrom: input.flightTimeFrom,
       flightTimeTo: input.flightTimeTo,
       maxAltitudeM: input.maxAltitudeM,
+      teamMembers:
+        teamMemberIds !== undefined
+          ? {
+              deleteMany: {},
+              create: teamMemberIds.map((friendId) => ({ friendId })),
+            }
+          : undefined,
     },
+    include: teamMembersInclude,
   });
 }
 
