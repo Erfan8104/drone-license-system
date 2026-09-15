@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma';
+import { notifyApplicationStatusChange } from '../notifications/notifications.service';
 
 // Phase 5.5 — Geographic Matching + Application Dispatch
 //
@@ -55,15 +56,16 @@ export async function dispatchApplication(
   if (companyIds.length === 0) {
     await prisma.licenseApplication.update({
       where: { id: applicationId },
-      data: {
-        status: 'NO_COMPANY_FOUND',
-      },
+      data: { status: 'NO_COMPANY_FOUND' },
     });
 
-    return {
-      status: 'NO_COMPANY_FOUND',
-      companyIds: [],
-    };
+    await notifyApplicationStatusChange(
+      applicationId,
+      'عدم یافتن شرکت مناسب',
+      'در حال حاضر شرکتی برای بررسی محدوده پروازی درخواست شما یافت نشد. کارشناسان ما به‌زودی موضوع را پیگیری می‌کنند.',
+    );
+
+    return { status: 'NO_COMPANY_FOUND', companyIds: [] };
   }
 
   await prisma.$transaction(async (tx) => {
@@ -78,14 +80,15 @@ export async function dispatchApplication(
 
     await tx.licenseApplication.update({
       where: { id: applicationId },
-      data: {
-        status: 'DISPATCHED',
-      },
+      data: { status: 'DISPATCHED' },
     });
   });
 
-  return {
-    status: 'DISPATCHED',
-    companyIds,
-  };
+  await notifyApplicationStatusChange(
+    applicationId,
+    'درخواست شما ارسال شد',
+    'درخواست مجوز پرواز شما برای بررسی به شرکت‌(های) مربوطه ارسال شد.',
+  );
+
+  return { status: 'DISPATCHED', companyIds };
 }

@@ -5,6 +5,7 @@ import { AUDIT_ACTIONS, recordAudit } from '../../utils/audit';
 import {
   type CompanyStatusValue,
   type PaginationParams,
+  type UserRoleValue,
   isValidCompanyStatusTransition,
 } from './admin.validation';
 
@@ -83,8 +84,6 @@ export async function getCompanyDetail(companyId: string) {
 }
 
 // Phase 6 — تغییر وضعیت شرکت با اعتبارسنجی Transition Matrix + ثبت Audit Log.
-// Suspension/Rejection فقط روی اقدامات آینده اثر می‌گذارد؛ Dispatchها و Applicationهای
-// قبلی دست‌نخورده باقی می‌مانند (طبق نیازمندی Phase 6 بخش ۱۰).
 export async function updateCompanyStatus(
   actorUserId: string,
   companyId: string,
@@ -99,11 +98,7 @@ export async function updateCompanyStatus(
   const currentStatus = company.status as CompanyStatusValue;
 
   if (currentStatus === nextStatus) {
-    throw new AppError(
-      400,
-      'INVALID_STATUS_TRANSITION',
-      'شرکت هم‌اکنون در همین وضعیت قرار دارد.',
-    );
+    throw new AppError(400, 'INVALID_STATUS_TRANSITION', 'شرکت هم‌اکنون در همین وضعیت قرار دارد.');
   }
 
   if (!isValidCompanyStatusTransition(currentStatus, nextStatus)) {
@@ -144,8 +139,6 @@ export async function updateCompanyStatus(
 }
 
 // ===================== Service Areas (Admin oversight) =====================
-// Company همچنان می‌تواند محدوده‌های خودش را مدیریت کند (ماژول company بدون تغییر).
-// این توابع فقط دید/کنترل اضافه برای Admin روی همان جدول را فراهم می‌کنند.
 
 export async function listCompanyServiceAreas(companyId: string) {
   await ensureCompanyExists(companyId);
@@ -207,7 +200,9 @@ export async function updateCompanyServiceAreaStatus(
   await recordAudit(prisma, {
     actorUserId,
     action:
-      status === 'ACTIVE' ? AUDIT_ACTIONS.SERVICE_AREA_ACTIVATED : AUDIT_ACTIONS.SERVICE_AREA_DEACTIVATED,
+      status === 'ACTIVE'
+        ? AUDIT_ACTIONS.SERVICE_AREA_ACTIVATED
+        : AUDIT_ACTIONS.SERVICE_AREA_DEACTIVATED,
     entityType: 'CompanyServiceArea',
     entityId: areaId,
     metadata: { companyId, byAdmin: true },
@@ -247,6 +242,7 @@ export interface ListApplicationsFilters extends PaginationParams {
   approvedCompanyId?: string;
 }
 
+// نکته رفع‌شده: رابطهٔ صحیح در مدل LicenseApplication به‌جای «applicant»، «user» است.
 export async function listApplications(filters: ListApplicationsFilters) {
   const { page, pageSize, status, dateFrom, dateTo, applicantSearch, approvedCompanyId } = filters;
 
@@ -263,7 +259,7 @@ export async function listApplications(filters: ListApplicationsFilters) {
       : {}),
     ...(applicantSearch
       ? {
-          applicant: {
+          user: {
             OR: [
               { fullName: { contains: applicantSearch, mode: 'insensitive' } },
               { email: { contains: applicantSearch, mode: 'insensitive' } },
@@ -280,7 +276,7 @@ export async function listApplications(filters: ListApplicationsFilters) {
       skip: (page - 1) * pageSize,
       take: pageSize,
       include: {
-        applicant: { select: { id: true, fullName: true, email: true } },
+        user: { select: { id: true, fullName: true, email: true } },
         approvedCompany: { select: { id: true, name: true } },
         _count: { select: { dispatches: true } },
       },
@@ -330,5 +326,186 @@ export async function getDashboardSummary() {
       approved: approvedApplications,
       noCompanyFound: noCompanyFoundApplications,
     },
+  };
+}
+
+// ===================== Users (Admin management) =====================
+
+export interface ListUsersFilters extends PaginationParams {
+  search?: string;
+  role?: UserRoleValue;
+  isActive?: boolean;
+}
+
+export async function listUsers(filters: ListUsersFilters) {
+  const { page, pageSize, search, role, isActive } = filters;
+
+  const where: Prisma.UserWhereInput = {
+    ...(role ? { role } : {}),
+    ...(isActive !== undefined ? { isActive } : {}),
+    ...(search
+      ? {
+          OR: [
+            { fullName: { contains: search, mode: 'insensitive' } },
+            { email: { contains: search, mode: 'insensitive' } },
+            { phone: { contains: search, mode: 'insensitive' } },
+          ],
+        }
+      : {}),
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.user.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        phone: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+        company: { select: { id: true, name: true } },
+        _count: { select: { drones: true, applications: true } },
+      },
+    }),
+    prisma.user.count({ where }),
+  ]);
+
+  return {
+    items,
+    pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
+  };
+}
+
+export async function getUserDetail(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      fullName: true,
+      phone: true,
+      role: true,
+      isActive: true,
+      createdAt: true,
+      updatedAt: true,
+      company: { select: { id: true, name: true, status: true } },
+      applicantProfile: {
+        select: { nationalId: true, address: true, city: true, postalCode: true },
+      },
+    },
+  });
+
+  if (!user) {
+    throw new AppError(404, 'USER_NOT_FOUND', 'کاربر یافت نشد.');
+  }
+
+  const [droneCount, applicationCount] = await Promise.all([
+    prisma.drone.count({ where: { ownerId: userId } }),
+    prisma.licenseApplication.count({ where: { userId } }),
+  ]);
+
+  return {
+    user,
+    stats: { droneCount, applicationCount },
+  };
+}
+
+// Phase 7 (پنل ادمین) — فعال/غیرفعال کردن کاربر توسط ادمین.
+export async function updateUserStatus(
+  actorUserId: string,
+  userId: string,
+  isActive: boolean,
+  reason: string | undefined,
+) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw new AppError(404, 'USER_NOT_FOUND', 'کاربر یافت نشد.');
+  }
+
+  if (actorUserId === userId && !isActive) {
+    throw new AppError(
+      400,
+      'CANNOT_DEACTIVATE_SELF',
+      'شما نمی‌توانید حساب کاربری خودتان را غیرفعال کنید.',
+    );
+  }
+
+  if (user.isActive === isActive) {
+    throw new AppError(
+      400,
+      'NO_STATUS_CHANGE',
+      `کاربر هم‌اکنون ${isActive ? 'فعال' : 'غیرفعال'} است.`,
+    );
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.user.update({
+      where: { id: userId },
+      data: { isActive },
+      select: { id: true, email: true, fullName: true, role: true, isActive: true },
+    });
+
+    await recordAudit(tx, {
+      actorUserId,
+      action: isActive ? AUDIT_ACTIONS.USER_ACTIVATED : AUDIT_ACTIONS.USER_DEACTIVATED,
+      entityType: 'User',
+      entityId: userId,
+      metadata: { reason: reason ?? null },
+    });
+
+    return result;
+  });
+
+  return updated;
+}
+
+// ===================== Audit Log (Admin viewing) =====================
+
+export interface ListAuditLogFilters extends PaginationParams {
+  action?: string;
+  entityType?: string;
+  actorUserId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export async function listAuditLogs(filters: ListAuditLogFilters) {
+  const { page, pageSize, action, entityType, actorUserId, dateFrom, dateTo } = filters;
+
+  const where: Prisma.AuditLogWhereInput = {
+    ...(action ? { action } : {}),
+    ...(entityType ? { entityType } : {}),
+    ...(actorUserId ? { actorUserId } : {}),
+    ...(dateFrom || dateTo
+      ? {
+          createdAt: {
+            ...(dateFrom ? { gte: new Date(dateFrom) } : {}),
+            ...(dateTo ? { lte: new Date(dateTo) } : {}),
+          },
+        }
+      : {}),
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.auditLog.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      include: {
+        actor: { select: { id: true, fullName: true, email: true, role: true } },
+      },
+    }),
+    prisma.auditLog.count({ where }),
+  ]);
+
+  return {
+    items,
+    pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
   };
 }

@@ -1,15 +1,23 @@
 <script setup lang="ts">
 import { Bell, CalendarDays, Menu, UserCircle } from 'lucide-vue-next';
 
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { useAuthStore } from '@/stores/auth.store';
+import { useNotificationsStore } from '@/stores/notification.store';
 
 const emit = defineEmits<{
   toggleSidebar: [];
 }>();
 
 const authStore = useAuthStore();
+const notificationsStore = useNotificationsStore();
+const router = useRouter();
+
+onMounted(() => {
+  notificationsStore.fetchUnreadCount();
+});
 
 const currentDate = computed(() => {
   return new Intl.DateTimeFormat('fa-IR', {
@@ -32,6 +40,10 @@ const roleLabel = computed(() => {
       return 'کاربر';
   }
 });
+
+function goToNotifications() {
+  router.push('/notifications');
+}
 </script>
 
 <template>
@@ -90,10 +102,14 @@ const roleLabel = computed(() => {
         type="button"
         class="relative flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 transition hover:bg-cyan-50 hover:text-cyan-700"
         aria-label="اعلان‌ها"
+        @click="goToNotifications"
       >
         <Bell :size="20" />
 
-        <span class="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
+        <span
+          v-if="notificationsStore.unreadCount > 0"
+          class="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white"
+        />
       </button>
     </div>
   </header>

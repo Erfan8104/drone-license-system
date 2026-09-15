@@ -6,6 +6,7 @@ import usersRoutes from '../modules/users/users.routes';
 import applicationsRoutes from '../modules/applications/applications.routes';
 import companyRoutes from '../modules/company/company.routes';
 import adminRoutes from '../modules/admin/admin.routes';
+import notificationsRoutes from '../modules/notifications/notifications.routes';
 
 const router = Router();
 
@@ -33,5 +34,7 @@ router.use('/applications', applicationsRoutes);
 router.use('/company', companyRoutes);
 // Phase 6: پنل مدیریت (Admin) — مدیریت شرکت‌ها و نظارت بر درخواست‌ها
 router.use('/admin', adminRoutes);
+// ...
+router.use('/notifications', notificationsRoutes);
 
 export default router;

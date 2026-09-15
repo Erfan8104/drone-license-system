@@ -94,3 +94,37 @@ export function validateServiceAreaStatusInput(body: Record<string, unknown>): F
   }
   return errors;
 }
+
+// ===================== Users (Admin management) =====================
+
+const USER_ROLES = ['APPLICANT', 'EXPERT', 'ADMIN', 'COMPANY'] as const;
+export type UserRoleValue = (typeof USER_ROLES)[number];
+
+export function validateUserRoleFilter(value: unknown): UserRoleValue | undefined {
+  if (typeof value !== 'string') return undefined;
+  return USER_ROLES.includes(value as UserRoleValue) ? (value as UserRoleValue) : undefined;
+}
+
+export function validateUserActiveFilter(value: unknown): boolean | undefined {
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return undefined;
+}
+
+export function validateUserStatusInput(body: Record<string, unknown>): FieldError[] {
+  const errors: FieldError[] = [];
+  const { isActive, reason } = body;
+
+  if (typeof isActive !== 'boolean') {
+    errors.push({
+      field: 'isActive',
+      message: 'وضعیت فعال/غیرفعال باید مقدار true یا false باشد.',
+    });
+  }
+
+  if (reason !== undefined && reason !== null && typeof reason !== 'string') {
+    errors.push({ field: 'reason', message: 'دلیل باید متن باشد.' });
+  }
+
+  return errors;
+}

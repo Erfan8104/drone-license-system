@@ -16,13 +16,25 @@ router.patch('/companies/:id/status', asyncHandler(adminController.updateCompany
 
 router.get('/companies/:id/service-areas', asyncHandler(adminController.listServiceAreas));
 router.post('/companies/:id/service-areas', asyncHandler(adminController.createServiceArea));
-router.patch('/companies/:id/service-areas/:areaId', asyncHandler(adminController.updateServiceArea));
+router.patch(
+  '/companies/:id/service-areas/:areaId',
+  asyncHandler(adminController.updateServiceArea),
+);
 router.patch(
   '/companies/:id/service-areas/:areaId/status',
   asyncHandler(adminController.updateServiceAreaStatus),
 );
-router.delete('/companies/:id/service-areas/:areaId', asyncHandler(adminController.deleteServiceArea));
+router.delete(
+  '/companies/:id/service-areas/:areaId',
+  asyncHandler(adminController.deleteServiceArea),
+);
 
 router.get('/applications', asyncHandler(adminController.listApplications));
+
+router.get('/users', asyncHandler(adminController.listUsers));
+router.get('/users/:id', asyncHandler(adminController.getUser));
+router.patch('/users/:id/status', asyncHandler(adminController.updateUserStatus));
+
+router.get('/audit-log', asyncHandler(adminController.listAuditLog));
 
 export default router;

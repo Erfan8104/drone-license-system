@@ -13,6 +13,8 @@ import {
 
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useNotificationsStore } from '@/stores/notification.store';
+import { onMounted } from 'vue';
 
 import { useAuthStore } from '@/stores/auth.store';
 
@@ -27,6 +29,11 @@ const emit = defineEmits<{
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
+const notificationsStore = useNotificationsStore();
+
+onMounted(() => {
+  notificationsStore.fetchUnreadCount();
+});
 
 const userName = computed(() => {
   return authStore.user?.fullName || 'کاربر';
@@ -188,12 +195,23 @@ function logout() {
         <div class="space-y-1">
           <button
             type="button"
-            class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-blue-100 transition hover:bg-white/10"
+            class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm transition"
+            :class="
+              isActive('/notifications')
+                ? 'bg-gradient-to-l from-cyan-500 to-blue-600 text-white shadow-lg shadow-blue-950/30'
+                : 'text-blue-100 hover:bg-white/10 hover:text-white'
+            "
+            @click="navigate('/notifications')"
           >
             <Bell :size="20" />
             <span>اعلان‌ها</span>
 
-            <span class="mr-auto rounded-full bg-blue-500/30 px-2 py-0.5 text-[10px]"> ۰ </span>
+            <span
+              v-if="notificationsStore.unreadCount > 0"
+              class="mr-auto rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold"
+            >
+              {{ notificationsStore.unreadCount > 99 ? '۹۹+' : notificationsStore.unreadCount }}
+            </span>
           </button>
 
           <button

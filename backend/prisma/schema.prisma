@@ -88,6 +88,28 @@ enum RelationType {
   OTHER
 }
 
+
+enum NotificationType {
+  APPLICATION_STATUS_CHANGED
+  SYSTEM
+}
+
+model Notification {
+  id                   String              @id @default(uuid())
+  userId               String
+  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type                 NotificationType    @default(APPLICATION_STATUS_CHANGED)
+  title                String
+  message              String
+  isRead               Boolean             @default(false)
+  relatedApplicationId String?
+  relatedApplication   LicenseApplication? @relation(fields: [relatedApplicationId], references: [id], onDelete: SetNull)
+  createdAt            DateTime            @default(now())
+
+  @@index([userId])
+  @@index([userId, isRead])
+  @@map("notifications")
+} 
 model User {
   id           String   @id @default(uuid())
   email        String   @unique
@@ -110,7 +132,7 @@ model User {
   friendsAsFriend DroneFriend[] @relation("FriendUser")
 
   auditLogs AuditLog[]
-
+  notifications Notification[]
   @@index([role])
   @@index([companyId])
   @@map("users")
@@ -243,6 +265,7 @@ model LicenseApplication {
 
   dispatches   ApplicationDispatch[]
   teamMembers  ApplicationTeamMember[]
+  notifications Notification[]
 
   approvedCompanyId String?
   approvedCompany   Company? @relation("ApprovedCompanyApplications", fields: [approvedCompanyId], references: [id], onDelete: SetNull)

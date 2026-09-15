@@ -7,6 +7,9 @@ import {
   validateCompanyStatusInput,
   validateServiceAreaInput,
   validateServiceAreaStatusInput,
+  validateUserActiveFilter,
+  validateUserRoleFilter,
+  validateUserStatusInput,
 } from './admin.validation';
 
 // ---------- Dashboard ----------
@@ -50,7 +53,9 @@ export async function updateCompanyStatus(req: Request, res: Response) {
 
 export async function listServiceAreas(req: Request, res: Response) {
   const items = await adminService.listCompanyServiceAreas(req.params.id);
-  res.status(200).json({ success: true, data: { items }, message: 'لیست محدوده‌های فعالیت دریافت شد.' });
+  res
+    .status(200)
+    .json({ success: true, data: { items }, message: 'لیست محدوده‌های فعالیت دریافت شد.' });
 }
 
 export async function createServiceArea(req: Request, res: Response) {
@@ -65,7 +70,9 @@ export async function createServiceArea(req: Request, res: Response) {
     centerLng,
   });
 
-  res.status(201).json({ success: true, data: { serviceArea }, message: 'محدوده فعالیت ایجاد شد.' });
+  res
+    .status(201)
+    .json({ success: true, data: { serviceArea }, message: 'محدوده فعالیت ایجاد شد.' });
 }
 
 export async function updateServiceArea(req: Request, res: Response) {
@@ -73,14 +80,20 @@ export async function updateServiceArea(req: Request, res: Response) {
   throwIfInvalid(errors);
 
   const { name, geometry, centerLat, centerLng } = req.body;
-  const serviceArea = await adminService.updateCompanyServiceArea(req.params.id, req.params.areaId, {
-    name,
-    geometry,
-    centerLat,
-    centerLng,
-  });
+  const serviceArea = await adminService.updateCompanyServiceArea(
+    req.params.id,
+    req.params.areaId,
+    {
+      name,
+      geometry,
+      centerLat,
+      centerLng,
+    },
+  );
 
-  res.status(200).json({ success: true, data: { serviceArea }, message: 'محدوده فعالیت به‌روزرسانی شد.' });
+  res
+    .status(200)
+    .json({ success: true, data: { serviceArea }, message: 'محدوده فعالیت به‌روزرسانی شد.' });
 }
 
 export async function updateServiceAreaStatus(req: Request, res: Response) {
@@ -94,7 +107,9 @@ export async function updateServiceAreaStatus(req: Request, res: Response) {
     req.user!.userId,
   );
 
-  res.status(200).json({ success: true, data: { serviceArea }, message: 'وضعیت محدوده فعالیت به‌روزرسانی شد.' });
+  res
+    .status(200)
+    .json({ success: true, data: { serviceArea }, message: 'وضعیت محدوده فعالیت به‌روزرسانی شد.' });
 }
 
 export async function deleteServiceArea(req: Request, res: Response) {
@@ -115,8 +130,63 @@ export async function listApplications(req: Request, res: Response) {
     dateFrom: typeof query.dateFrom === 'string' ? query.dateFrom : undefined,
     dateTo: typeof query.dateTo === 'string' ? query.dateTo : undefined,
     applicantSearch: typeof query.applicantSearch === 'string' ? query.applicantSearch : undefined,
-    approvedCompanyId: typeof query.approvedCompanyId === 'string' ? query.approvedCompanyId : undefined,
+    approvedCompanyId:
+      typeof query.approvedCompanyId === 'string' ? query.approvedCompanyId : undefined,
   });
 
   res.status(200).json({ success: true, data: result, message: 'لیست درخواست‌ها دریافت شد.' });
+}
+
+// ---------- Users (Admin management) ----------
+
+export async function listUsers(req: Request, res: Response) {
+  const { page, pageSize } = parsePagination(req.query as Record<string, unknown>);
+  const role = validateUserRoleFilter(req.query.role);
+  const isActive = validateUserActiveFilter(req.query.isActive);
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : undefined;
+
+  const result = await adminService.listUsers({ page, pageSize, search, role, isActive });
+  res.status(200).json({ success: true, data: result, message: 'لیست کاربران دریافت شد.' });
+}
+
+export async function getUser(req: Request, res: Response) {
+  const result = await adminService.getUserDetail(req.params.id);
+  res.status(200).json({ success: true, data: result, message: 'جزئیات کاربر دریافت شد.' });
+}
+
+export async function updateUserStatus(req: Request, res: Response) {
+  const errors = validateUserStatusInput(req.body);
+  throwIfInvalid(errors);
+
+  const user = await adminService.updateUserStatus(
+    req.user!.userId,
+    req.params.id,
+    req.body.isActive,
+    req.body.reason,
+  );
+
+  res.status(200).json({
+    success: true,
+    data: { user },
+    message: user.isActive ? 'کاربر فعال شد.' : 'کاربر غیرفعال شد.',
+  });
+}
+
+// ---------- Audit Log ----------
+
+export async function listAuditLog(req: Request, res: Response) {
+  const { page, pageSize } = parsePagination(req.query as Record<string, unknown>);
+  const query = req.query as Record<string, unknown>;
+
+  const result = await adminService.listAuditLogs({
+    page,
+    pageSize,
+    action: typeof query.action === 'string' ? query.action : undefined,
+    entityType: typeof query.entityType === 'string' ? query.entityType : undefined,
+    actorUserId: typeof query.actorUserId === 'string' ? query.actorUserId : undefined,
+    dateFrom: typeof query.dateFrom === 'string' ? query.dateFrom : undefined,
+    dateTo: typeof query.dateTo === 'string' ? query.dateTo : undefined,
+  });
+
+  res.status(200).json({ success: true, data: result, message: 'گزارش رویدادها دریافت شد.' });
 }

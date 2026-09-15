@@ -12,6 +12,7 @@ const router = createRouter({
       component: () => import('@/pages/HomePage.vue'),
       meta: { requiresAuth: true, roles: ['APPLICANT'] },
     },
+
     {
       path: '/login',
       name: 'login',
@@ -41,6 +42,12 @@ const router = createRouter({
       path: '/help',
       name: 'help',
       component: () => import('@/pages/applicant/HelpPage.vue'),
+      meta: { requiresAuth: true, roles: ['APPLICANT'] },
+    },
+    {
+      path: '/notifications',
+      name: 'notifications',
+      component: () => import('@/pages/applicant/NotificationPage.vue'),
       meta: { requiresAuth: true, roles: ['APPLICANT'] },
     },
     {
