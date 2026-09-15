@@ -5,13 +5,15 @@ import {
   throwIfInvalid,
   validateCompanyStatusFilter,
   validateCompanyStatusInput,
+  validateDroneTypeFilter,
+  validateDroneVerificationInput,
+  validateDroneVerificationStatusFilter,
   validateServiceAreaInput,
   validateServiceAreaStatusInput,
   validateUserActiveFilter,
   validateUserRoleFilter,
   validateUserStatusInput,
 } from './admin.validation';
-
 // ---------- Dashboard ----------
 
 export async function getDashboard(_req: Request, res: Response) {
@@ -189,4 +191,47 @@ export async function listAuditLog(req: Request, res: Response) {
   });
 
   res.status(200).json({ success: true, data: result, message: 'گزارش رویدادها دریافت شد.' });
+}
+
+// ---------- Drones (Admin verification) ----------
+
+export async function listDrones(req: Request, res: Response) {
+  const { page, pageSize } = parsePagination(req.query as Record<string, unknown>);
+  const verificationStatus = validateDroneVerificationStatusFilter(req.query.verificationStatus);
+  const droneType = validateDroneTypeFilter(req.query.droneType);
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : undefined;
+
+  const result = await adminService.listDrones({
+    page,
+    pageSize,
+    search,
+    verificationStatus,
+    droneType,
+  });
+  res.status(200).json({ success: true, data: result, message: 'لیست پهپادها دریافت شد.' });
+}
+
+export async function getDrone(req: Request, res: Response) {
+  const drone = await adminService.getDroneDetail(req.params.id);
+  res.status(200).json({ success: true, data: { drone }, message: 'جزئیات پهپاد دریافت شد.' });
+}
+
+export async function updateDroneVerification(req: Request, res: Response) {
+  const errors = validateDroneVerificationInput(req.body);
+  throwIfInvalid(errors);
+
+  const drone = await adminService.updateDroneVerification(
+    req.user!.userId,
+    req.params.id,
+    req.body.status,
+    req.body.reason,
+  );
+
+  const messages: Record<string, string> = {
+    VERIFIED: 'پهپاد تأیید شد.',
+    REJECTED: 'پهپاد رد شد.',
+    PENDING: 'وضعیت پهپاد به «در انتظار بررسی» بازگردانده شد.',
+  };
+
+  res.status(200).json({ success: true, data: { drone }, message: messages[req.body.status] });
 }

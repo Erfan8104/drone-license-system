@@ -5,7 +5,16 @@ import type {
   AdminCompanyDetail,
   AdminCompanyListItem,
   AdminDashboardSummary,
+  AdminDroneDetail,
+  AdminDroneListItem,
+  AdminUserDetail,
+  AdminUserListItem,
+  AdminUserStatusResult,
+  AuditLogEntry,
+  DroneType,
+  DroneVerificationStatus,
   PaginatedResult,
+  UserRole,
 } from '@/types/admin';
 import type { CompanyServiceArea, CompanyStatus } from '@/types/company';
 import type { GeoJsonPolygon } from '@/types/flightArea';
@@ -99,5 +108,98 @@ export async function listApplications(
     '/admin/applications',
     { params },
   );
+  return res.data.data;
+}
+
+// ---------- Phase 7: Users (Admin management) ----------
+
+export interface ListUsersParams {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  role?: UserRole;
+  isActive?: boolean;
+}
+
+export async function listUsers(
+  params: ListUsersParams = {},
+): Promise<PaginatedResult<AdminUserListItem>> {
+  const res = await api.get<ApiSuccess<PaginatedResult<AdminUserListItem>>>('/admin/users', {
+    params,
+  });
+  return res.data.data;
+}
+
+export async function getUser(id: string): Promise<AdminUserDetail> {
+  const res = await api.get<ApiSuccess<AdminUserDetail>>(`/admin/users/${id}`);
+  return res.data.data;
+}
+
+export async function updateUserStatus(
+  id: string,
+  isActive: boolean,
+  reason?: string,
+): Promise<{ user: AdminUserStatusResult }> {
+  const res = await api.patch<ApiSuccess<{ user: AdminUserStatusResult }>>(
+    `/admin/users/${id}/status`,
+    { isActive, reason },
+  );
+  return res.data.data;
+}
+
+// ---------- Phase 7: Drones (Admin verification) ----------
+
+export interface ListDronesParams {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  verificationStatus?: DroneVerificationStatus;
+  droneType?: DroneType;
+}
+
+export async function listDrones(
+  params: ListDronesParams = {},
+): Promise<PaginatedResult<AdminDroneListItem>> {
+  const res = await api.get<ApiSuccess<PaginatedResult<AdminDroneListItem>>>('/admin/drones', {
+    params,
+  });
+  return res.data.data;
+}
+
+export async function getDrone(id: string): Promise<AdminDroneDetail> {
+  const res = await api.get<ApiSuccess<{ drone: AdminDroneDetail }>>(`/admin/drones/${id}`);
+  return res.data.data.drone;
+}
+
+export async function updateDroneVerification(
+  id: string,
+  status: DroneVerificationStatus,
+  reason?: string,
+): Promise<AdminDroneDetail> {
+  const res = await api.patch<ApiSuccess<{ drone: AdminDroneDetail }>>(
+    `/admin/drones/${id}/verification`,
+    { status, reason },
+  );
+  return res.data.data.drone;
+}
+
+// ---------- Phase 7: Audit Log ----------
+
+export interface ListAuditLogParams {
+  page?: number;
+  pageSize?: number;
+  action?: string;
+  entityType?: string;
+  actorUserId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export async function listAuditLog(
+  params: ListAuditLogParams = {},
+): Promise<PaginatedResult<AuditLogEntry>> {
+  const res = await api.get<ApiSuccess<PaginatedResult<AuditLogEntry>>>('/admin/audit-log', {
+    params,
+  });
   return res.data.data;
 }

@@ -150,6 +150,38 @@ const router = createRouter({
       component: () => import('@/pages/admin/AdminApplicationsPage.vue'),
       meta: { requiresAuth: true, roles: ['ADMIN'] },
     },
+
+    // ---------- Phase 7: پنل مدیریت — کاربران، پهپادها، گزارش رویدادها ----------
+    {
+      path: '/admin/users',
+      name: 'admin-users',
+      component: () => import('@/pages/admin/AdminUsersPage.vue'),
+      meta: { requiresAuth: true, roles: ['ADMIN'] },
+    },
+    {
+      path: '/admin/users/:id',
+      name: 'admin-user-detail',
+      component: () => import('@/pages/admin/AdminUserDetailPage.vue'),
+      meta: { requiresAuth: true, roles: ['ADMIN'] },
+    },
+    {
+      path: '/admin/drones',
+      name: 'admin-drones',
+      component: () => import('@/pages/admin/AdminDronesPage.vue'),
+      meta: { requiresAuth: true, roles: ['ADMIN'] },
+    },
+    {
+      path: '/admin/drones/:id',
+      name: 'admin-drone-detail',
+      component: () => import('@/pages/admin/AdminDroneDetailPage.vue'),
+      meta: { requiresAuth: true, roles: ['ADMIN'] },
+    },
+    {
+      path: '/admin/audit-log',
+      name: 'admin-audit-log',
+      component: () => import('@/pages/admin/AdminAuditLogPage.vue'),
+      meta: { requiresAuth: true, roles: ['ADMIN'] },
+    },
   ],
 });
 

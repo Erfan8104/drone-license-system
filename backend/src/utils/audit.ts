@@ -1,6 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 
-// Phase 6 — Audit Log ساده. از هم داخل Transaction (tx) و هم مستقیم (prisma) قابل استفاده است.
 type PrismaOrTx = PrismaClient | Prisma.TransactionClient;
 
 export const AUDIT_ACTIONS = {
@@ -19,6 +18,10 @@ export const AUDIT_ACTIONS = {
   // Phase 7 (پنل ادمین) — مدیریت کاربران
   USER_ACTIVATED: 'USER_ACTIVATED',
   USER_DEACTIVATED: 'USER_DEACTIVATED',
+  // Phase 7 (پنل ادمین) — تأیید پهپادها
+  DRONE_VERIFIED: 'DRONE_VERIFIED',
+  DRONE_REJECTED: 'DRONE_REJECTED',
+  DRONE_VERIFICATION_RESET: 'DRONE_VERIFICATION_RESET',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

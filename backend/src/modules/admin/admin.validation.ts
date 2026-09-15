@@ -15,7 +15,6 @@ export function throwIfInvalid(errors: FieldError[]): void {
 const COMPANY_STATUSES = ['PENDING', 'ACTIVE', 'SUSPENDED', 'REJECTED'] as const;
 export type CompanyStatusValue = (typeof COMPANY_STATUSES)[number];
 
-// Phase 6 — ماتریس مجاز Transitionهای وضعیت شرکت. هر چیزی خارج از این نگاشت رد می‌شود.
 export const COMPANY_STATUS_TRANSITIONS: Record<CompanyStatusValue, CompanyStatusValue[]> = {
   PENDING: ['ACTIVE', 'REJECTED'],
   ACTIVE: ['SUSPENDED', 'REJECTED'],
@@ -119,6 +118,61 @@ export function validateUserStatusInput(body: Record<string, unknown>): FieldErr
     errors.push({
       field: 'isActive',
       message: 'وضعیت فعال/غیرفعال باید مقدار true یا false باشد.',
+    });
+  }
+
+  if (reason !== undefined && reason !== null && typeof reason !== 'string') {
+    errors.push({ field: 'reason', message: 'دلیل باید متن باشد.' });
+  }
+
+  return errors;
+}
+
+// ===================== Drones (Admin verification) =====================
+
+const DRONE_VERIFICATION_STATUSES = ['PENDING', 'VERIFIED', 'REJECTED'] as const;
+export type DroneVerificationStatusValue = (typeof DRONE_VERIFICATION_STATUSES)[number];
+
+const DRONE_TYPES = [
+  'QUADCOPTER_RECREATIONAL',
+  'QUADCOPTER_COMMERCIAL',
+  'FIXED_WING',
+  'HELICOPTER',
+  'VTOL',
+  'OTHER',
+] as const;
+export type DroneTypeValue = (typeof DRONE_TYPES)[number];
+
+export function validateDroneVerificationStatusFilter(
+  value: unknown,
+): DroneVerificationStatusValue | undefined {
+  if (typeof value !== 'string') return undefined;
+  return DRONE_VERIFICATION_STATUSES.includes(value as DroneVerificationStatusValue)
+    ? (value as DroneVerificationStatusValue)
+    : undefined;
+}
+
+export function validateDroneTypeFilter(value: unknown): DroneTypeValue | undefined {
+  if (typeof value !== 'string') return undefined;
+  return DRONE_TYPES.includes(value as DroneTypeValue) ? (value as DroneTypeValue) : undefined;
+}
+
+// Phase 7 — برای رد کردن پهپاد، ذکر دلیل الزامی است تا مالک بداند چه چیزی را باید اصلاح کند.
+export function validateDroneVerificationInput(body: Record<string, unknown>): FieldError[] {
+  const errors: FieldError[] = [];
+  const { status, reason } = body;
+
+  if (
+    typeof status !== 'string' ||
+    !DRONE_VERIFICATION_STATUSES.includes(status as DroneVerificationStatusValue)
+  ) {
+    errors.push({ field: 'status', message: 'وضعیت تأیید پهپاد نامعتبر است.' });
+  }
+
+  if (status === 'REJECTED' && (typeof reason !== 'string' || reason.trim().length < 3)) {
+    errors.push({
+      field: 'reason',
+      message: 'برای رد کردن پهپاد، ذکر دلیل (حداقل ۳ کاراکتر) الزامی است.',
     });
   }
 

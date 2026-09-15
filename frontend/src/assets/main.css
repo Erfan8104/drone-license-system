@@ -17,6 +17,13 @@ body {
   background-size: 32px 32px;
 }
 
+button,
+a,
+input,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
 ::selection {
   @apply bg-cyan-200 text-slate-900;
 }

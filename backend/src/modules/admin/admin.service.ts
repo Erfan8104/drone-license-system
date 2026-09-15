@@ -4,6 +4,8 @@ import { AppError } from '../../middlewares/error.middleware';
 import { AUDIT_ACTIONS, recordAudit } from '../../utils/audit';
 import {
   type CompanyStatusValue,
+  type DroneTypeValue,
+  type DroneVerificationStatusValue,
   type PaginationParams,
   type UserRoleValue,
   isValidCompanyStatusTransition,
@@ -242,7 +244,6 @@ export interface ListApplicationsFilters extends PaginationParams {
   approvedCompanyId?: string;
 }
 
-// نکته رفع‌شده: رابطهٔ صحیح در مدل LicenseApplication به‌جای «applicant»، «user» است.
 export async function listApplications(filters: ListApplicationsFilters) {
   const { page, pageSize, status, dateFrom, dateTo, applicantSearch, approvedCompanyId } = filters;
 
@@ -292,6 +293,7 @@ export async function listApplications(filters: ListApplicationsFilters) {
 
 // ===================== Dashboard summary =====================
 
+// Phase 7 — تکمیل‌شده با آمار کاربران و پهپادها، علاوه بر شرکت‌ها و درخواست‌ها.
 export async function getDashboardSummary() {
   const [
     totalCompanies,
@@ -302,6 +304,17 @@ export async function getDashboardSummary() {
     dispatchedApplications,
     approvedApplications,
     noCompanyFoundApplications,
+    totalUsers,
+    activeUsers,
+    inactiveUsers,
+    applicantUsers,
+    expertUsers,
+    adminUsers,
+    companyUsers,
+    totalDrones,
+    pendingDrones,
+    verifiedDrones,
+    rejectedDrones,
   ] = await Promise.all([
     prisma.company.count(),
     prisma.company.count({ where: { status: 'PENDING' } }),
@@ -311,6 +324,17 @@ export async function getDashboardSummary() {
     prisma.licenseApplication.count({ where: { status: 'DISPATCHED' } }),
     prisma.licenseApplication.count({ where: { status: 'APPROVED' } }),
     prisma.licenseApplication.count({ where: { status: 'NO_COMPANY_FOUND' } }),
+    prisma.user.count(),
+    prisma.user.count({ where: { isActive: true } }),
+    prisma.user.count({ where: { isActive: false } }),
+    prisma.user.count({ where: { role: 'APPLICANT' } }),
+    prisma.user.count({ where: { role: 'EXPERT' } }),
+    prisma.user.count({ where: { role: 'ADMIN' } }),
+    prisma.user.count({ where: { role: 'COMPANY' } }),
+    prisma.drone.count(),
+    prisma.drone.count({ where: { verificationStatus: 'PENDING' } }),
+    prisma.drone.count({ where: { verificationStatus: 'VERIFIED' } }),
+    prisma.drone.count({ where: { verificationStatus: 'REJECTED' } }),
   ]);
 
   return {
@@ -325,6 +349,23 @@ export async function getDashboardSummary() {
       dispatched: dispatchedApplications,
       approved: approvedApplications,
       noCompanyFound: noCompanyFoundApplications,
+    },
+    users: {
+      total: totalUsers,
+      active: activeUsers,
+      inactive: inactiveUsers,
+      byRole: {
+        applicant: applicantUsers,
+        expert: expertUsers,
+        admin: adminUsers,
+        company: companyUsers,
+      },
+    },
+    drones: {
+      total: totalDrones,
+      pending: pendingDrones,
+      verified: verifiedDrones,
+      rejected: rejectedDrones,
     },
   };
 }
@@ -415,7 +456,7 @@ export async function getUserDetail(userId: string) {
   };
 }
 
-// Phase 7 (پنل ادمین) — فعال/غیرفعال کردن کاربر توسط ادمین.
+// Phase 7 — فعال/غیرفعال کردن کاربر توسط ادمین.
 export async function updateUserStatus(
   actorUserId: string,
   userId: string,
@@ -508,4 +549,113 @@ export async function listAuditLogs(filters: ListAuditLogFilters) {
     items,
     pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
   };
+}
+
+// ===================== Drones (Admin verification) =====================
+
+export interface ListDronesFilters extends PaginationParams {
+  search?: string;
+  verificationStatus?: DroneVerificationStatusValue;
+  droneType?: DroneTypeValue;
+}
+
+export async function listDrones(filters: ListDronesFilters) {
+  const { page, pageSize, search, verificationStatus, droneType } = filters;
+
+  const where: Prisma.DroneWhereInput = {
+    ...(verificationStatus ? { verificationStatus } : {}),
+    ...(droneType ? { droneType } : {}),
+    ...(search
+      ? {
+          OR: [
+            { model: { contains: search, mode: 'insensitive' } },
+            { manufacturer: { contains: search, mode: 'insensitive' } },
+            { serialNumber: { contains: search, mode: 'insensitive' } },
+            { bodySerialNumber: { contains: search, mode: 'insensitive' } },
+            { controllerSerialNumber: { contains: search, mode: 'insensitive' } },
+            { registrationNumber: { contains: search, mode: 'insensitive' } },
+            { owner: { fullName: { contains: search, mode: 'insensitive' } } },
+            { owner: { email: { contains: search, mode: 'insensitive' } } },
+          ],
+        }
+      : {}),
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.drone.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      include: {
+        owner: { select: { id: true, fullName: true, email: true, phone: true } },
+        _count: { select: { images: true } },
+      },
+    }),
+    prisma.drone.count({ where }),
+  ]);
+
+  return {
+    items,
+    pagination: { page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
+  };
+}
+
+export async function getDroneDetail(droneId: string) {
+  const drone = await prisma.drone.findUnique({
+    where: { id: droneId },
+    include: {
+      owner: { select: { id: true, fullName: true, email: true, phone: true } },
+      images: true,
+    },
+  });
+
+  if (!drone) {
+    throw new AppError(404, 'DRONE_NOT_FOUND', 'پهپاد یافت نشد.');
+  }
+
+  return drone;
+}
+
+// Phase 7 — تأیید/رد پهپاد بر اساس تصاویر ثبت‌شده.
+export async function updateDroneVerification(
+  actorUserId: string,
+  droneId: string,
+  status: DroneVerificationStatusValue,
+  reason: string | undefined,
+) {
+  const drone = await prisma.drone.findUnique({ where: { id: droneId } });
+  if (!drone) {
+    throw new AppError(404, 'DRONE_NOT_FOUND', 'پهپاد یافت نشد.');
+  }
+
+  if (drone.verificationStatus === status) {
+    throw new AppError(400, 'NO_STATUS_CHANGE', 'پهپاد هم‌اکنون در همین وضعیت قرار دارد.');
+  }
+
+  const actionMap: Record<DroneVerificationStatusValue, string> = {
+    VERIFIED: AUDIT_ACTIONS.DRONE_VERIFIED,
+    REJECTED: AUDIT_ACTIONS.DRONE_REJECTED,
+    PENDING: AUDIT_ACTIONS.DRONE_VERIFICATION_RESET,
+  };
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.drone.update({
+      where: { id: droneId },
+      data: { verificationStatus: status },
+      include: { owner: { select: { id: true, fullName: true, email: true } } },
+    });
+
+    await recordAudit(tx, {
+      actorUserId,
+      action: actionMap[status] as never,
+      entityType: 'Drone',
+      entityId: droneId,
+      metadata: { from: drone.verificationStatus, to: status, reason: reason ?? null },
+    });
+
+    return result;
+  });
+
+  return updated;
 }
