@@ -28,6 +28,14 @@ interface DroneInfo {
   verificationStatus?: string;
 }
 
+interface TeammateInfo {
+  id?: string;
+  firstName: string;
+  lastName: string;
+  phone?: string;
+  nationalId?: string;
+}
+
 interface FlightInfo {
   activityType?: ActivityType | string;
   flightDate?: string;
@@ -35,6 +43,8 @@ interface FlightInfo {
   flightTimeTo?: string;
   maxAltitudeM?: number;
   description?: string;
+  flightProvince?: string;
+  flightCity?: string;
 }
 
 interface ApplicationDocument {
@@ -54,7 +64,10 @@ const props = withDefaults(
   defineProps<{
     applicant?: ApplicantInfo | null;
     drone?: DroneInfo | null;
+    teamMembers?: TeammateInfo[];
     flight?: FlightInfo | null;
+    flightProvince?: string;
+    flightCity?: string;
     hasFlightArea?: boolean;
     documents?: ApplicationDocument[];
     readOnly?: boolean;
@@ -63,7 +76,10 @@ const props = withDefaults(
   {
     applicant: null,
     drone: null,
+    teamMembers: () => [],
     flight: null,
+    flightProvince: '',
+    flightCity: '',
     hasFlightArea: false,
     documents: () => [],
     readOnly: false,
@@ -152,7 +168,7 @@ function updateConfirmation(event: Event) {
 <template>
   <div dir="rtl">
     <ApplicationStepHeader
-      :step="6"
+      :step="7"
       title="بررسی و ارسال درخواست"
       description="اطلاعات واردشده را بررسی کنید. در صورت صحت اطلاعات، درخواست را تأیید و ارسال کنید."
     />
@@ -468,7 +484,7 @@ function updateConfirmation(event: Event) {
     </section>
 
     <!-- ================================================================== -->
-    <!-- Flight Area                                                        -->
+    <!-- Teammates                                                          -->
     <!-- ================================================================== -->
 
     <section class="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white">
@@ -480,13 +496,62 @@ function updateConfirmation(event: Event) {
             ۴
           </div>
 
-          <h3 class="text-sm font-semibold text-gray-800">محدوده پرواز</h3>
+          <h3 class="text-sm font-semibold text-gray-800">هم‌تیمی‌ها</h3>
         </div>
 
         <button
           v-if="!readOnly"
           type="button"
           @click="emitEdit(4)"
+          class="text-xs font-medium text-primary-600 transition hover:text-primary-700"
+        >
+          ویرایش
+        </button>
+      </div>
+
+      <div v-if="teamMembers.length" class="divide-y divide-gray-100">
+        <div
+          v-for="member in teamMembers"
+          :key="member.id ?? `${member.firstName}-${member.lastName}`"
+          class="flex items-center justify-between gap-3 px-4 py-3"
+        >
+          <div class="min-w-0">
+            <p class="truncate text-sm font-medium text-gray-700">
+              {{ member.firstName }} {{ member.lastName }}
+            </p>
+
+            <p v-if="member.phone" class="mt-0.5 truncate text-xs text-gray-400" dir="ltr">
+              {{ member.phone }}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div v-else class="p-4 text-sm text-gray-500">
+        هم‌تیمی‌ای برای این درخواست انتخاب نشده است.
+      </div>
+    </section>
+
+    <!-- ================================================================== -->
+    <!-- Flight Area                                                        -->
+    <!-- ================================================================== -->
+
+    <section class="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-white">
+      <div class="flex items-center justify-between border-b border-gray-100 bg-gray-50 px-4 py-3">
+        <div class="flex items-center gap-3">
+          <div
+            class="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-bold text-gray-600 shadow-sm"
+          >
+            ۵
+          </div>
+
+          <h3 class="text-sm font-semibold text-gray-800">محدوده پرواز</h3>
+        </div>
+
+        <button
+          v-if="!readOnly"
+          type="button"
+          @click="emitEdit(5)"
           class="text-xs font-medium text-primary-600 transition hover:text-primary-700"
         >
           ویرایش
@@ -549,6 +614,22 @@ function updateConfirmation(event: Event) {
             </p>
           </div>
         </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-4 border-t border-gray-100 pt-4 sm:grid-cols-2">
+          <div>
+            <p class="text-xs text-gray-400">استان محل اجرای عملیات</p>
+            <p class="mt-1 text-sm font-medium text-gray-700">
+              {{ displayValue(flightProvince) }}
+            </p>
+          </div>
+
+          <div>
+            <p class="text-xs text-gray-400">شهر محل اجرای عملیات</p>
+            <p class="mt-1 text-sm font-medium text-gray-700">
+              {{ displayValue(flightCity) }}
+            </p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -562,7 +643,7 @@ function updateConfirmation(event: Event) {
           <div
             class="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-bold text-gray-600 shadow-sm"
           >
-            ۵
+            ۶
           </div>
 
           <h3 class="text-sm font-semibold text-gray-800">اطلاعات پرواز</h3>
@@ -571,7 +652,7 @@ function updateConfirmation(event: Event) {
         <button
           v-if="!readOnly"
           type="button"
-          @click="emitEdit(5)"
+          @click="emitEdit(6)"
           class="text-xs font-medium text-primary-600 transition hover:text-primary-700"
         >
           ویرایش

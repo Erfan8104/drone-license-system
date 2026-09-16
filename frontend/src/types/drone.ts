@@ -24,6 +24,8 @@ export interface Drone {
   droneType: DroneType;
   model: string;
   serialNumber: string;
+  bodySerialNumber: string;
+  controllerSerialNumber: string;
   registrationNumber: string | null;
   manufacturer: string;
   weightKg: number;

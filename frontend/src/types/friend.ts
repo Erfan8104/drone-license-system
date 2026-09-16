@@ -21,8 +21,3 @@ export interface Friend {
   createdAt: string;
   updatedAt: string;
 }
-
-export const FRIEND_IMAGE_LABELS: Record<FriendImageType, string> = {
-  NATIONAL_ID_CARD: 'کارت ملی',
-  LICENSE: 'گواهینامه',
-};

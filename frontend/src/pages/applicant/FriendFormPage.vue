@@ -3,8 +3,9 @@ import ApplicantLayout from '@/layouts/ApplicantLayout.vue';
 import * as friendsService from '@/services/friends.service';
 import { useFriendsStore } from '@/stores/friends.store';
 import type { FriendImage } from '@/types/friend';
-import { AlertCircle, Camera, ScanLine, Trash2 } from 'lucide-vue-next';
+import { AlertCircle, CreditCard, FileText, Trash2 } from 'lucide-vue-next';
 import { computed, onMounted, reactive, ref } from 'vue';
+import JalaliDateTimePicker from 'vue3-persian-datetime-picker';
 import { useRoute, useRouter } from 'vue-router';
 
 const route = useRoute();
@@ -155,7 +156,6 @@ async function handleSubmit() {
       nationalId: form.nationalId,
       birthDate: form.birthDate,
       phone: form.phone,
-
       address: form.address || undefined,
 
       nationalIdImage: nationalIdImageFile.value,
@@ -186,20 +186,20 @@ async function handleSubmit() {
   <ApplicantLayout>
     <div id="friend-form-top" class="max-w-2xl mx-auto bg-white rounded-xl shadow p-6">
       <h1 class="text-lg font-bold text-gray-800 mb-5">
-        {{ isEdit ? 'ویرایش دوست' : 'افزودن دوست جدید' }}
+        {{ isEdit ? 'ویرایش هم تیمی' : 'افزودن هم تیمی جدید' }}
       </h1>
 
       <div v-if="loading" class="text-center text-gray-400 py-8">در حال بارگذاری...</div>
 
       <form v-else @submit.prevent="handleSubmit" class="space-y-6" novalidate>
-        <!-- مشخصات دوست -->
+        <!-- مشخصات فردی -->
         <div class="border border-gray-200 rounded-lg p-4">
           <h2 class="text-sm font-bold text-gray-700 mb-4">مشخصات فردی *</h2>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <!-- نام -->
             <div>
-              <label class="block text-sm mb-1 text-gray-600"> نام </label>
+              <label class="block text-sm mb-1 text-gray-600">نام</label>
 
               <input
                 v-model="form.firstName"
@@ -216,12 +216,12 @@ async function handleSubmit() {
 
             <!-- نام خانوادگی -->
             <div>
-              <label class="block text-sm mb-1 text-gray-600"> نام خانوادگی </label>
+              <label class="block text-sm mb-1 text-gray-600">نام خانوادگی</label>
 
               <input
                 v-model="form.lastName"
                 type="text"
-                placeholder="مثلاً محمدی"
+                placeholder="مثلاً رضایی"
                 class="w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500"
                 :class="showFieldError('lastName') ? 'border-red-400' : 'border-gray-300'"
               />
@@ -233,13 +233,12 @@ async function handleSubmit() {
 
             <!-- کد ملی -->
             <div>
-              <label class="block text-sm mb-1 text-gray-600"> کد ملی </label>
+              <label class="block text-sm mb-1 text-gray-600">کد ملی</label>
 
               <input
                 v-model="form.nationalId"
                 type="text"
                 dir="ltr"
-                inputmode="numeric"
                 maxlength="10"
                 placeholder="۱۰ رقم"
                 class="w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -252,15 +251,18 @@ async function handleSubmit() {
             </div>
 
             <!-- تاریخ تولد -->
+            <!-- تاریخ تولد -->
             <div>
               <label class="block text-sm mb-1 text-gray-600"> تاریخ تولد </label>
 
-              <input
-                v-model="form.birthDate"
-                type="date"
-                dir="ltr"
-                class="w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                :class="showFieldError('birthDate') ? 'border-red-400' : 'border-gray-300'"
+              <JalaliDateTimePicker
+                :model-value="form.birthDate"
+                :locale="'fa'"
+                :firstDayOfWeek="6"
+                format="YYYY-MM-DD"
+                display-format="jYYYY/jMM/jDD"
+                class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                @update:model-value="form.birthDate = $event"
               />
 
               <p v-if="showFieldError('birthDate')" class="text-xs text-red-500 mt-1">
@@ -270,14 +272,12 @@ async function handleSubmit() {
 
             <!-- شماره همراه -->
             <div>
-              <label class="block text-sm mb-1 text-gray-600"> شماره همراه </label>
+              <label class="block text-sm mb-1 text-gray-600">شماره همراه</label>
 
               <input
                 v-model="form.phone"
                 type="text"
                 dir="ltr"
-                inputmode="numeric"
-                maxlength="11"
                 placeholder="09xxxxxxxxx"
                 class="w-full rounded-lg border px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-500"
                 :class="showFieldError('phone') ? 'border-red-400' : 'border-gray-300'"
@@ -290,7 +290,7 @@ async function handleSubmit() {
 
             <!-- آدرس -->
             <div class="sm:col-span-2">
-              <label class="block text-sm mb-1 text-gray-600"> آدرس (اختیاری) </label>
+              <label class="block text-sm mb-1 text-gray-600">آدرس (اختیاری)</label>
 
               <input
                 v-model="form.address"
@@ -302,12 +302,12 @@ async function handleSubmit() {
           </div>
         </div>
 
-        <!-- تصاویر مدارک -->
+        <!-- مدارک -->
         <div class="border border-gray-200 rounded-lg p-4">
           <h2 class="text-sm font-bold text-gray-700 mb-1">مدارک *</h2>
 
           <p class="text-xs text-gray-400 mb-4">
-            تصویر واضح از مدارک (حداکثر ۵ مگابایت برای هر تصویر)
+            تصویر واضح از کارت ملی و گواهینامه (حداکثر ۵ مگابایت برای هر تصویر)
           </p>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -324,7 +324,7 @@ async function handleSubmit() {
                 />
 
                 <template v-else>
-                  <ScanLine :size="26" class="text-gray-400" />
+                  <CreditCard :size="26" class="text-gray-400" />
 
                   <span class="text-xs text-gray-500 text-center px-2"> تصویر کارت ملی </span>
                 </template>
@@ -376,7 +376,7 @@ async function handleSubmit() {
                 />
 
                 <template v-else>
-                  <Camera :size="26" class="text-gray-400" />
+                  <FileText :size="26" class="text-gray-400" />
 
                   <span class="text-xs text-gray-500 text-center px-2"> تصویر گواهینامه </span>
                 </template>

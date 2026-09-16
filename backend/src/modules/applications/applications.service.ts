@@ -12,6 +12,8 @@ export interface DraftInput {
   flightTimeFrom?: string;
   flightTimeTo?: string;
   maxAltitudeM?: number;
+  flightProvince?: string;
+  flightCity?: string;
   teamMemberIds?: string[];
 }
 
@@ -27,6 +29,8 @@ export interface CreateApplicationInput {
   applicantCity?: string;
   applicantPostalCode?: string;
   applicantAddress?: string;
+  flightProvince?: string;
+  flightCity?: string;
   teamMemberIds?: string[];
   flightArea?: {
     geometry: any;
@@ -92,6 +96,8 @@ export async function createLicenseApplication(data: CreateApplicationInput) {
         applicantCity: data.applicantCity,
         applicantPostalCode: data.applicantPostalCode,
         applicantAddress: data.applicantAddress,
+        flightProvince: data.flightProvince,
+        flightCity: data.flightCity,
         status: 'SUBMITTED',
         teamMembers: teamMemberIds.length
           ? { create: teamMemberIds.map((friendId) => ({ friendId })) }
@@ -148,6 +154,14 @@ export async function getApplicationById(userId: string, id: string) {
     where: { id, userId },
     include: {
       drone: true,
+      user: {
+        select: {
+          fullName: true,
+          email: true,
+          phone: true,
+          applicantProfile: true,
+        },
+      },
       approvedCompany: { select: { id: true, name: true } },
       flightArea: true,
       ...teamMembersInclude,
@@ -172,13 +186,15 @@ export async function createDraft(userId: string, input: DraftInput) {
   return prisma.licenseApplication.create({
     data: {
       userId,
-      droneId: input.droneId,
+      droneId: input.droneId!,
       activityType: input.activityType as never,
       description: input.description,
       flightDate: input.flightDate,
       flightTimeFrom: input.flightTimeFrom,
       flightTimeTo: input.flightTimeTo,
       maxAltitudeM: input.maxAltitudeM,
+      flightProvince: input.flightProvince,
+      flightCity: input.flightCity,
       status: 'DRAFT',
       teamMembers: teamMemberIds.length
         ? { create: teamMemberIds.map((friendId) => ({ friendId })) }
@@ -211,6 +227,8 @@ export async function updateDraft(userId: string, id: string, input: DraftInput)
       flightTimeFrom: input.flightTimeFrom,
       flightTimeTo: input.flightTimeTo,
       maxAltitudeM: input.maxAltitudeM,
+      flightProvince: input.flightProvince,
+      flightCity: input.flightCity,
       teamMembers:
         teamMemberIds !== undefined
           ? {
@@ -238,6 +256,8 @@ export async function submitApplication(userId: string, id: string) {
     flightTimeFrom: application.flightTimeFrom,
     flightTimeTo: application.flightTimeTo,
     maxAltitudeM: application.maxAltitudeM,
+    flightProvince: application.flightProvince,
+    flightCity: application.flightCity,
   });
   throwIfInvalid(errors);
 

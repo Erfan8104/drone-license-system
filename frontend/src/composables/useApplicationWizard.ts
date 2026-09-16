@@ -8,6 +8,9 @@ export interface ApplicationWizardForm {
   flightTimeFrom: string;
   flightTimeTo: string;
   maxAltitudeM: number;
+  flightProvince: string;
+  flightCity: string;
+  teamMemberIds: string[];
 }
 
 export interface WizardStep {
@@ -33,6 +36,9 @@ export interface WizardValidationContext {
   documents?: WizardValidationDocument[];
 }
 
+// ترتیب فعلی مراحل:
+// ۱) اطلاعات متقاضی  ۲) مدارک  ۳) مشخصات پهپاد  ۴) هم‌تیمی‌ها
+// ۵) محدوده پرواز  ۶) اطلاعات پرواز  ۷) بررسی و ارسال
 const DEFAULT_STEPS: WizardStep[] = [
   {
     id: 1,
@@ -51,16 +57,21 @@ const DEFAULT_STEPS: WizardStep[] = [
   },
   {
     id: 4,
+    title: 'هم‌تیمی‌ها',
+    description: 'انتخاب هم‌تیمی (اختیاری)',
+  },
+  {
+    id: 5,
     title: 'محدوده پرواز',
     description: 'تعیین محدوده',
   },
   {
-    id: 5,
+    id: 6,
     title: 'اطلاعات پرواز',
     description: 'جزئیات پرواز',
   },
   {
-    id: 6,
+    id: 7,
     title: 'بررسی و ارسال',
     description: 'تأیید نهایی',
   },
@@ -82,6 +93,9 @@ export function useApplicationWizard(
     flightTimeFrom: '',
     flightTimeTo: '',
     maxAltitudeM: 100,
+    flightProvince: '',
+    flightCity: '',
+    teamMemberIds: [],
     ...initialForm,
   });
 
@@ -162,11 +176,46 @@ export function useApplicationWizard(
     };
   }
 
+  // هم‌تیمی‌ها اختیاری هستند؛ هیچ شرط الزامی‌ای برای عبور از این مرحله وجود ندارد.
+  function validateTeammatesStep(): WizardValidation {
+    clearError('teamMemberIds');
+
+    return {
+      valid: true,
+      message: '',
+    };
+  }
+
   function validateFlightAreaStep(context?: WizardValidationContext): WizardValidation {
-    if (!context?.flightArea) {
+    clearError('flightProvince');
+    clearError('flightCity');
+
+    if (!form.flightProvince.trim()) {
+      const message = 'لطفاً استان محل اجرای عملیات را وارد کنید.';
+      setError('flightProvince', message);
+
       return {
         valid: false,
-        message: 'برای ادامه باید محدوده پرواز را روی نقشه مشخص کنید.',
+        message,
+      };
+    }
+
+    if (!form.flightCity.trim()) {
+      const message = 'لطفاً شهر محل اجرای عملیات را وارد کنید.';
+      setError('flightCity', message);
+
+      return {
+        valid: false,
+        message,
+      };
+    }
+
+    if (!context?.flightArea) {
+      const message = 'برای ادامه باید محدوده پرواز را روی نقشه مشخص کنید.';
+
+      return {
+        valid: false,
+        message,
       };
     }
 
@@ -297,12 +346,15 @@ export function useApplicationWizard(
         return validateDroneStep();
 
       case 4:
-        return validateFlightAreaStep(context);
+        return validateTeammatesStep();
 
       case 5:
-        return validateFlightStep();
+        return validateFlightAreaStep(context);
 
       case 6:
+        return validateFlightStep();
+
+      case 7:
         return validateReviewStep(context);
 
       default:
@@ -398,6 +450,12 @@ export function useApplicationWizard(
 
     form.maxAltitudeM = newForm?.maxAltitudeM ?? 100;
 
+    form.flightProvince = newForm?.flightProvince ?? '';
+
+    form.flightCity = newForm?.flightCity ?? '';
+
+    form.teamMemberIds = newForm?.teamMemberIds ?? [];
+
     clearErrors();
   }
 
@@ -437,6 +495,7 @@ export function useApplicationWizard(
     validateApplicantStep,
     validateDocumentsStep,
     validateDroneStep,
+    validateTeammatesStep,
     validateFlightAreaStep,
     validateFlightStep,
     validateReviewStep,

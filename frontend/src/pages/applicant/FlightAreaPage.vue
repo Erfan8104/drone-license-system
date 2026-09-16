@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FlightAreaMap from '@/components/FlightAreaMap.vue';
+import FlightLocationFields from '@/components/application/FlightLocationFields.vue';
 import ApplicantLayout from '@/layouts/ApplicantLayout.vue';
 import * as applicationsService from '@/services/applications.service';
 import * as flightAreasService from '@/services/flightAreas.service';
@@ -18,15 +19,17 @@ const loading = ref(true);
 const saving = ref(false);
 const errorMessage = ref('');
 const successMessage = ref('');
+const flightProvince = ref('');
+const flightCity = ref('');
 
 const hasArea = computed(() => !!geometry.value);
 
 function computeCenter(geo: GeoJsonPolygon): { lat: number; lng: number } {
   const ring = geo.coordinates[0].slice(0, -1);
-  const sum = ring.reduce(
-    (acc, [lng, lat]) => ({ lat: acc.lat + lat, lng: acc.lng + lng }),
-    { lat: 0, lng: 0 },
-  );
+  const sum = ring.reduce((acc, [lng, lat]) => ({ lat: acc.lat + lat, lng: acc.lng + lng }), {
+    lat: 0,
+    lng: 0,
+  });
   return { lat: sum.lat / ring.length, lng: sum.lng / ring.length };
 }
 
@@ -34,6 +37,8 @@ onMounted(async () => {
   try {
     const application = await applicationsService.getApplication(applicationId);
     isReadOnly.value = !['DRAFT', 'NEEDS_CORRECTION'].includes(application.status);
+    flightProvince.value = application.flightProvince ?? '';
+    flightCity.value = application.flightCity ?? '';
 
     const flightArea = await flightAreasService.getFlightArea(applicationId);
     if (flightArea) {
@@ -47,6 +52,11 @@ onMounted(async () => {
 });
 
 async function handleSave() {
+  if (!flightProvince.value || !flightCity.value) {
+    errorMessage.value = 'ابتدا استان و شهر محل اجرای عملیات را انتخاب کنید.';
+    return;
+  }
+
   if (!geometry.value) {
     errorMessage.value = 'ابتدا محدوده پرواز را روی نقشه رسم کنید.';
     return;
@@ -57,6 +67,10 @@ async function handleSave() {
   saving.value = true;
   try {
     const center = computeCenter(geometry.value);
+    await applicationsService.updateApplication(applicationId, {
+      flightProvince: flightProvince.value || undefined,
+      flightCity: flightCity.value || undefined,
+    });
     await flightAreasService.saveFlightArea(applicationId, {
       geometry: geometry.value,
       centerLat: center.lat,
@@ -65,9 +79,10 @@ async function handleSave() {
     successMessage.value = 'محدوده پرواز با موفقیت ذخیره شد.';
   } catch (err: any) {
     const details = err?.response?.data?.error?.details;
-    errorMessage.value = Array.isArray(details) && details.length
-      ? details.map((d: any) => d.message).join(' | ')
-      : (err?.response?.data?.error?.message ?? 'ذخیره محدوده پرواز با خطا مواجه شد.');
+    errorMessage.value =
+      Array.isArray(details) && details.length
+        ? details.map((d: any) => d.message).join(' | ')
+        : (err?.response?.data?.error?.message ?? 'ذخیره محدوده پرواز با خطا مواجه شد.');
   } finally {
     saving.value = false;
   }
@@ -99,6 +114,17 @@ async function handleSave() {
           </div>
 
           <FlightAreaMap v-model="geometry" :read-only="isReadOnly" />
+
+          <div class="mt-5 rounded-xl border border-gray-200 p-4">
+            <p class="mb-3 text-sm font-semibold text-gray-800">محل اجرای عملیات پروازی</p>
+            <FlightLocationFields
+              :province="flightProvince"
+              :city="flightCity"
+              :disabled="isReadOnly"
+              @update:province="flightProvince = $event"
+              @update:city="flightCity = $event"
+            />
+          </div>
 
           <p v-if="errorMessage" class="text-sm text-red-600 mt-3">{{ errorMessage }}</p>
           <p v-if="successMessage" class="text-sm text-green-600 mt-3">{{ successMessage }}</p>

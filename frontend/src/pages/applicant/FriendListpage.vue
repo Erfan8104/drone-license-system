@@ -13,6 +13,10 @@ onMounted(() => {
   friendsStore.fetchFriends();
 });
 
+function formatBirthDate(value: string) {
+  return new Date(value).toLocaleDateString('fa-IR');
+}
+
 async function handleDelete(id: string) {
   if (!confirm('آیا از حذف این دوست مطمئن هستید؟')) return;
   deletingId.value = id;
@@ -32,7 +36,7 @@ async function handleDelete(id: string) {
       <div>
         <h1 class="text-xl font-bold text-gray-800">دوستان من</h1>
         <p class="text-sm text-gray-500 mt-1">
-          مدیریت دوستان (هم‌تیمی‌های قابل انتخاب در درخواست پرواز)
+          مدیریت هم‌تیمی‌هایی که می‌توانید در درخواست‌های مجوز انتخاب کنید
         </p>
       </div>
       <button
@@ -40,7 +44,7 @@ async function handleDelete(id: string) {
         class="flex items-center gap-1.5 bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition"
       >
         <Plus :size="18" />
-        افزودن دوست
+        افزودن هم تیمی جدید
       </button>
     </div>
 
@@ -75,8 +79,7 @@ async function handleDelete(id: string) {
             <span dir="ltr">{{ friend.nationalId }}</span>
           </p>
           <p>
-            <span class="text-gray-400">تاریخ تولد:</span>
-            <span dir="ltr">{{ friend.birthDate.slice(0, 10) }}</span>
+            <span class="text-gray-400">تاریخ تولد:</span> {{ formatBirthDate(friend.birthDate) }}
           </p>
           <p v-if="friend.address" class="col-span-2">
             <span class="text-gray-400">آدرس:</span> {{ friend.address }}

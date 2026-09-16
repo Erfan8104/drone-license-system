@@ -12,12 +12,14 @@ import ApplicationStepper from '@/components/application/ApplicationStepper.vue'
 import ApplicantInfoStep from '@/pages/applicant/application-steps/ApplicantInfoStep.vue';
 import DocumentsStep from '@/pages/applicant/application-steps/DocumentsStep.vue';
 import DroneInfoStep from '@/pages/applicant/application-steps/DroneInfoStep.vue';
+import TeammatesStep from '@/pages/applicant/application-steps/TeammatesStep.vue';
 import FlightAreaStep from '@/pages/applicant/application-steps/FlightAreaStep.vue';
 import FlightInfoStep from '@/pages/applicant/application-steps/FlightInfoStep.vue';
 import ReviewStep from '@/pages/applicant/application-steps/ReviewStep.vue';
 
 import * as applicationsService from '@/services/applications.service';
 import * as dronesService from '@/services/drones.service';
+import * as friendsService from '@/services/friends.service';
 import * as flightAreasService from '@/services/flightAreas.service';
 import * as usersService from '@/services/users.service';
 
@@ -29,6 +31,7 @@ import {
 } from '@/types/application';
 
 import type { Drone } from '@/types/drone';
+import type { Friend } from '@/types/friend';
 import type { GeoJsonPolygon } from '@/types/flightArea';
 
 import {
@@ -68,6 +71,7 @@ const {
 /* -------------------------------------------------------------------------- */
 
 const drones = ref<Drone[]>([]);
+const friends = ref<Friend[]>([]);
 
 const currentStatus = ref<ApplicationStatus>('DRAFT');
 
@@ -214,6 +218,11 @@ function buildPayload() {
     flightTimeTo: form.flightTimeTo || undefined,
 
     maxAltitudeM: form.maxAltitudeM || undefined,
+
+    flightProvince: form.flightProvince.trim() || undefined,
+    flightCity: form.flightCity.trim() || undefined,
+
+    teamMemberIds: form.teamMemberIds.length ? form.teamMemberIds : undefined,
   };
 }
 
@@ -330,6 +339,12 @@ async function loadApplication() {
 
     form.maxAltitudeM = app.maxAltitudeM ?? 100;
 
+    form.flightProvince = (app as any).flightProvince ?? '';
+    form.flightCity = (app as any).flightCity ?? '';
+
+    // TODO: بعد از افزودن فیلد teamMembers به types/application.ts، کست «as any» را حذف کن.
+    form.teamMemberIds = ((app as any).teamMembers ?? []).map((member: any) => member.friendId);
+
     const savedFlightArea = await flightAreasService.getFlightArea(routeApplicationId);
 
     flightArea.value = savedFlightArea?.geometry ?? null;
@@ -344,9 +359,14 @@ async function loadApplication() {
 
 async function loadInitialData() {
   try {
-    const [droneList] = await Promise.all([dronesService.listDrones(), loadApplicantFromProfile()]);
+    const [droneList, friendList] = await Promise.all([
+      dronesService.listDrones(),
+      friendsService.listFriends(),
+      loadApplicantFromProfile(),
+    ]);
 
     drones.value = droneList;
+    friends.value = friendList;
 
     await loadApplication();
   } catch (err: any) {
@@ -438,6 +458,11 @@ function validateCurrentStep(): boolean {
     }
 
     case 4: {
+      // هم‌تیمی‌ها اختیاری هستند؛ هیچ اعتبارسنجی الزامی‌ای ندارند.
+      return true;
+    }
+
+    case 5: {
       if (!flightArea.value) {
         errorMessage.value = 'برای ادامه باید محدوده پرواز را روی نقشه مشخص کنید.';
 
@@ -447,7 +472,7 @@ function validateCurrentStep(): boolean {
       return true;
     }
 
-    case 5: {
+    case 6: {
       if (!form.activityType) {
         setError('activityType', 'لطفاً نوع فعالیت را انتخاب کنید.');
 
@@ -499,7 +524,7 @@ function validateCurrentStep(): boolean {
       return true;
     }
 
-    case 6: {
+    case 7: {
       if (!isReadOnly.value && !reviewConfirmed.value) {
         errorMessage.value = 'لطفاً اطلاعات درخواست را بررسی و تأیید کنید.';
 
@@ -533,7 +558,7 @@ function handleNext() {
   if (!success) {
     errorMessage.value =
       errors[Object.keys(errors)[0]] ??
-      (currentStep.value === 4
+      (currentStep.value === 5
         ? 'برای ادامه باید محدوده پرواز را مشخص کنید.'
         : currentStep.value === 2
           ? 'برای ادامه باید تمام مدارک الزامی را بارگذاری کنید.'
@@ -558,7 +583,7 @@ function handleStepChange(step: number) {
   if (!success && step > currentStep.value) {
     errorMessage.value =
       errors[Object.keys(errors)[0]] ??
-      (currentStep.value === 4
+      (currentStep.value === 5
         ? 'برای ادامه باید محدوده پرواز را مشخص کنید.'
         : currentStep.value === 2
           ? 'برای ادامه باید تمام مدارک الزامی را بارگذاری کنید.'
@@ -639,7 +664,13 @@ const reviewFlight = computed(() => ({
   flightTimeTo: form.flightTimeTo,
   maxAltitudeM: form.maxAltitudeM,
   description: form.description,
+  flightProvince: form.flightProvince,
+  flightCity: form.flightCity,
 }));
+
+const reviewTeamMembers = computed(() =>
+  friends.value.filter((friend) => form.teamMemberIds.includes(friend.id)),
+);
 
 const reviewDrone = computed(() => {
   if (!selectedDrone.value) return null;
@@ -787,22 +818,35 @@ const reviewDrone = computed(() => {
             />
 
             <!-- ========================================================== -->
-            <!-- Step 4 - Flight Area                                        -->
+            <!-- Step 4 - Teammates                                          -->
+            <!-- ========================================================== -->
+
+            <TeammatesStep
+              v-else-if="currentStep === 4"
+              v-model="form.teamMemberIds"
+              :friends="friends"
+              :read-only="isReadOnly"
+            />
+
+            <!-- ========================================================== -->
+            <!-- Step 5 - Flight Area                                        -->
             <!-- ========================================================== -->
 
             <FlightAreaStep
-              v-else-if="currentStep === 4"
+              v-else-if="currentStep === 5"
               v-model="flightArea"
+              v-model:flight-province="form.flightProvince"
+              v-model:flight-city="form.flightCity"
               :has-saved-area="hasSavedFlightArea"
               :read-only="isReadOnly"
             />
 
             <!-- ========================================================== -->
-            <!-- Step 5 - Flight Info                                        -->
+            <!-- Step 6 - Flight Info                                        -->
             <!-- ========================================================== -->
 
             <FlightInfoStep
-              v-else-if="currentStep === 5"
+              v-else-if="currentStep === 6"
               :activity-type="form.activityType"
               :flight-date="form.flightDate"
               :flight-time-from="form.flightTimeFrom"
@@ -820,14 +864,17 @@ const reviewDrone = computed(() => {
             />
 
             <!-- ========================================================== -->
-            <!-- Step 6 - Review                                             -->
+            <!-- Step 7 - Review                                             -->
             <!-- ========================================================== -->
 
             <ReviewStep
-              v-else-if="currentStep === 6"
+              v-else-if="currentStep === 7"
               :applicant="applicant"
               :drone="reviewDrone"
+              :team-members="reviewTeamMembers"
               :flight="reviewFlight"
+              :flight-province="form.flightProvince"
+              :flight-city="form.flightCity"
               :has-flight-area="!!flightArea"
               :documents="documents"
               :read-only="isReadOnly"

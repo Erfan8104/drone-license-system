@@ -5,18 +5,17 @@ import {
   FileText,
   HelpCircle,
   Home,
-  LogOut,
   Plane,
   User,
+  Users,
   X,
 } from 'lucide-vue-next';
 
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useNotificationsStore } from '@/stores/notification.store';
-import { onMounted } from 'vue';
 
 import { useAuthStore } from '@/stores/auth.store';
+import { useNotificationsStore } from '@/stores/notification.store';
 
 defineProps<{
   open: boolean;
@@ -28,6 +27,7 @@ const emit = defineEmits<{
 
 const router = useRouter();
 const route = useRoute();
+
 const authStore = useAuthStore();
 const notificationsStore = useNotificationsStore();
 
@@ -43,10 +43,13 @@ const userRole = computed(() => {
   switch (authStore.role) {
     case 'APPLICANT':
       return 'متقاضی';
+
     case 'COMPANY':
       return 'شرکت';
+
     case 'ADMIN':
       return 'مدیر سیستم';
+
     default:
       return 'کاربر';
   }
@@ -67,6 +70,11 @@ const menuItems = [
     title: 'پهپادهای من',
     icon: Plane,
     to: '/drones',
+  },
+  {
+    title: 'همکاران من',
+    icon: Users,
+    to: '/friends',
   },
   {
     title: 'درخواست‌های من',
@@ -115,7 +123,6 @@ function logout() {
       </button>
 
       <div class="flex items-center gap-3">
-        <!-- Your Image -->
         <div
           class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-cyan-200/20 bg-cyan-300/10 p-2 shadow-lg shadow-cyan-950/20"
         >
@@ -193,6 +200,7 @@ function logout() {
         <p class="mb-3 px-3 text-[11px] font-medium text-blue-300">خدمات</p>
 
         <div class="space-y-1">
+          <!-- Notifications -->
           <button
             type="button"
             class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm transition"
@@ -204,6 +212,7 @@ function logout() {
             @click="navigate('/notifications')"
           >
             <Bell :size="20" />
+
             <span>اعلان‌ها</span>
 
             <span
@@ -214,6 +223,7 @@ function logout() {
             </span>
           </button>
 
+          <!-- Help -->
           <button
             type="button"
             class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm transition"
@@ -225,13 +235,13 @@ function logout() {
             @click="navigate('/help')"
           >
             <HelpCircle :size="20" />
+
             <span>راهنما</span>
           </button>
         </div>
       </div>
     </nav>
 
-    <!-- Support -->
     <!-- Support -->
     <div class="px-3 pb-3">
       <div
@@ -250,6 +260,7 @@ function logout() {
             @click="navigate('/help')"
           >
             <p class="text-xs font-bold">مرکز پشتیبانی</p>
+
             <p class="mt-1 text-[10px] text-blue-300">شنبه تا پنجشنبه</p>
           </button>
         </div>
@@ -259,14 +270,15 @@ function logout() {
     </div>
 
     <!-- Logout -->
-    <div class="border-t border-white/10 p-3">
+    <div class="border-t border-white/10 px-3 py-3">
       <button
         type="button"
-        class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-200 transition hover:bg-red-500/10 hover:text-red-100"
+        class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-red-200 transition hover:bg-red-500/10 hover:text-red-100"
         @click="logout"
       >
         <LogOut :size="20" />
-        <span>خروج از حساب</span>
+
+        <span> خروج از حساب </span>
       </button>
     </div>
   </aside>

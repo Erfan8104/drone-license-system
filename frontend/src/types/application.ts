@@ -1,4 +1,5 @@
 import type { Drone } from './drone';
+import type { Friend } from './friend';
 
 export type ActivityType =
   | 'AERIAL_PHOTOGRAPHY'
@@ -46,7 +47,7 @@ export interface LicenseApplication {
   id: string;
   applicantId: string;
   droneId: string | null;
-  drone?: Pick<Drone, 'id' | 'model' | 'serialNumber'> | Drone | null;
+  drone?: Drone | null;
   activityType: ActivityType | null;
   status: ApplicationStatus;
   description: string | null;
@@ -54,6 +55,31 @@ export interface LicenseApplication {
   flightTimeFrom: string | null;
   flightTimeTo: string | null;
   maxAltitudeM: number | null;
+  flightProvince: string | null;
+  flightCity: string | null;
+  applicantCity?: string | null;
+  applicantPostalCode?: string | null;
+  applicantAddress?: string | null;
+  user?: {
+    fullName: string;
+    email: string;
+    phone: string | null;
+    applicantProfile: {
+      nationalId: string | null;
+      address: string | null;
+      city: string | null;
+      postalCode: string | null;
+    } | null;
+  };
+  flightArea?: {
+    geometry: unknown;
+    centerLat: number;
+    centerLng: number;
+  } | null;
+  teamMembers?: Array<{
+    friendId: string;
+    friend: Friend;
+  }>;
   createdAt: string;
   updatedAt: string;
   submittedAt: string | null;

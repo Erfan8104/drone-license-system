@@ -2,9 +2,11 @@
 import ApplicationStatusBadge from '@/components/ApplicationStatusBadge.vue';
 import ApplicantLayout from '@/layouts/ApplicantLayout.vue';
 import { useApplicationsStore } from '@/stores/applications.store';
+import * as applicationsService from '@/services/applications.service';
 import * as usersService from '@/services/users.service';
 import { ACTIVITY_TYPE_LABELS } from '@/types/application';
-import { FilePlus, Trash2 } from 'lucide-vue-next';
+import { downloadApplicationPdf } from '@/utils/applicationPdf';
+import { Download, FilePlus, Trash2 } from 'lucide-vue-next';
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -13,6 +15,7 @@ const router = useRouter();
 
 const checkingProfile = ref(false);
 const showIncompleteProfileAlert = ref(false);
+const exportingApplicationId = ref<string | null>(null);
 
 onMounted(() => {
   applicationsStore.fetchApplications();
@@ -71,6 +74,20 @@ function goToProfile() {
 async function handleDelete(id: string) {
   if (!confirm('آیا از حذف این درخواست مطمئن هستید؟')) return;
   await applicationsStore.removeApplication(id);
+}
+
+async function handleExportPdf(id: string) {
+  if (exportingApplicationId.value) return;
+
+  exportingApplicationId.value = id;
+  try {
+    const application = await applicationsService.getApplication(id);
+    await downloadApplicationPdf(application);
+  } catch {
+    alert('ساخت فایل PDF با خطا مواجه شد. لطفاً دوباره تلاش کنید.');
+  } finally {
+    exportingApplicationId.value = null;
+  }
 }
 
 function formatDate(value: string | null) {
@@ -145,6 +162,17 @@ function formatDate(value: string | null) {
             پهپاد: {{ app.drone?.model ?? '—' }} · تاریخ پرواز: {{ formatDate(app.flightDate) }}
           </p>
         </RouterLink>
+
+        <button
+          type="button"
+          :disabled="exportingApplicationId === app.id"
+          @click="handleExportPdf(app.id)"
+          class="flex items-center gap-1.5 rounded-lg border border-primary-100 px-3 py-2 text-xs font-medium text-primary-700 transition hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-60 mr-2"
+          title="دانلود PDF فرم"
+        >
+          <Download :size="16" />
+          {{ exportingApplicationId === app.id ? 'در حال ساخت...' : 'خروجی PDF' }}
+        </button>
 
         <button
           v-if="app.status === 'DRAFT'"

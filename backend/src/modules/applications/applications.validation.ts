@@ -18,7 +18,7 @@ const ACTIVITY_TYPES = [
 // Validation مربوط به ایجاد/ویرایش DRAFT: فیلدها اختیاری هستند (چون Draft می‌تواند ناقص باشد).
 export function validateDraftInput(body: Record<string, unknown>): FieldError[] {
   const errors: FieldError[] = [];
-  const { droneId, activityType, maxAltitudeM, teamMemberIds } = body;
+  const { droneId, activityType, maxAltitudeM, teamMemberIds, flightProvince, flightCity } = body;
 
   if (droneId !== undefined && (typeof droneId !== 'string' || droneId.trim().length === 0)) {
     errors.push({ field: 'droneId', message: 'شناسه پهپاد نامعتبر است.' });
@@ -32,6 +32,15 @@ export function validateDraftInput(body: Record<string, unknown>): FieldError[] 
     const value = Number(maxAltitudeM);
     if (Number.isNaN(value) || value <= 0 || value > 120) {
       errors.push({ field: 'maxAltitudeM', message: 'ارتفاع پرواز باید بین ۱ تا ۱۲۰ متر باشد.' });
+    }
+  }
+
+  for (const [field, value] of [
+    ['flightProvince', flightProvince],
+    ['flightCity', flightCity],
+  ] as const) {
+    if (value !== undefined && (typeof value !== 'string' || value.trim().length === 0)) {
+      errors.push({ field, message: 'نام شهر یا استان نامعتبر است.' });
     }
   }
 
@@ -53,10 +62,12 @@ export function validateDraftInput(body: Record<string, unknown>): FieldError[] 
 export function validateSubmitReadiness(app: {
   droneId: string | null;
   activityType: string | null;
-  flightDate: Date | null;
+  flightDate: string | null;
   flightTimeFrom: string | null;
   flightTimeTo: string | null;
   maxAltitudeM: number | null;
+  flightProvince: string | null;
+  flightCity: string | null;
 }): FieldError[] {
   const errors: FieldError[] = [];
 
@@ -70,6 +81,10 @@ export function validateSubmitReadiness(app: {
     errors.push({ field: 'flightTimeTo', message: 'ساعت پایان پرواز الزامی است.' });
   if (!app.maxAltitudeM)
     errors.push({ field: 'maxAltitudeM', message: 'ارتفاع پرواز الزامی است.' });
+  if (!app.flightProvince?.trim())
+    errors.push({ field: 'flightProvince', message: 'استان محل اجرای عملیات الزامی است.' });
+  if (!app.flightCity?.trim())
+    errors.push({ field: 'flightCity', message: 'شهر محل اجرای عملیات الزامی است.' });
 
   // توجه: انتخاب هم‌تیمی الزامی نیست؛ اگر بخواهی اجباری شود،
   // اینجا یک شرط برای حداقل یک عضو تیم اضافه کن.

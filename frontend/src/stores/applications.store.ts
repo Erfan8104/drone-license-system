@@ -22,6 +22,8 @@ export const useApplicationsStore = defineStore('applications', () => {
   const description = ref<string>('');
 
   const applicantCity = ref<string>('');
+  const flightProvince = ref<string>('');
+  const flightCity = ref<string>('');
   const applicantPostalCode = ref<string>('');
   const applicantAddress = ref<string>('');
 
@@ -50,6 +52,8 @@ export const useApplicationsStore = defineStore('applications', () => {
       maxAltitudeM: maxAltitudeM.value,
       description: description.value,
       applicantCity: applicantCity.value,
+      flightProvince: flightProvince.value || undefined,
+      flightCity: flightCity.value || undefined,
       applicantPostalCode: applicantPostalCode.value,
       applicantAddress: applicantAddress.value,
       flightArea: flightArea.value
@@ -115,6 +119,8 @@ export const useApplicationsStore = defineStore('applications', () => {
     maxAltitudeM,
     description,
     applicantCity,
+    flightProvince,
+    flightCity,
     applicantPostalCode,
     applicantAddress,
     flightArea,

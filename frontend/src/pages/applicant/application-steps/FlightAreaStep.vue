@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import ApplicationStepHeader from '@/components/application/ApplicationStepHeader.vue';
 import FlightAreaMap from '@/components/FlightAreaMap.vue';
+import FlightLocationFields from '@/components/application/FlightLocationFields.vue';
 import type { GeoJsonPolygon } from '@/types/flightArea';
 
 const props = withDefaults(
@@ -10,12 +11,16 @@ const props = withDefaults(
     centerLat?: number;
     centerLng?: number;
     hasSavedArea?: boolean;
+    flightProvince?: string;
+    flightCity?: string;
     readOnly?: boolean;
   }>(),
   {
     centerLat: 35.6892,
     centerLng: 51.389,
     hasSavedArea: false,
+    flightProvince: '',
+    flightCity: '',
     readOnly: false,
   },
 );
@@ -23,6 +28,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'update:modelValue', value: GeoJsonPolygon | null): void;
   (e: 'change'): void;
+  (e: 'update:flightProvince', value: string): void;
+  (e: 'update:flightCity', value: string): void;
 }>();
 
 const hasArea = computed(() => {
@@ -75,6 +82,24 @@ function handleAreaUpdate(value: GeoJsonPolygon | null) {
           </p>
         </div>
       </div>
+    </div>
+
+    <!-- محل اجرای عملیات -->
+    <div class="mb-5 rounded-2xl border border-gray-200 bg-white p-4">
+      <div class="mb-4">
+        <p class="text-sm font-semibold text-gray-800">محل اجرای عملیات پروازی</p>
+        <p class="mt-1 text-xs leading-6 text-gray-500">
+          استان و شهری که قرار است عملیات پهپادی در آن انجام شود را وارد کنید.
+        </p>
+      </div>
+
+      <FlightLocationFields
+        :province="flightProvince"
+        :city="flightCity"
+        :disabled="readOnly"
+        @update:province="emit('update:flightProvince', $event)"
+        @update:city="emit('update:flightCity', $event)"
+      />
     </div>
 
     <!-- وضعیت محدوده -->

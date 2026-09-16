@@ -6,7 +6,7 @@ export interface FriendFormInput {
   firstName: string;
   lastName: string;
   nationalId: string;
-  birthDate: string; // فرمت YYYY-MM-DD
+  birthDate: string; // فرمت yyyy-mm-dd
   phone: string;
   address?: string;
   nationalIdImage?: File | null;

@@ -260,6 +260,8 @@ model LicenseApplication {
   applicantCity       String?
   applicantPostalCode String?
   applicantAddress    String?
+  flightProvince      String?
+  flightCity          String?
 
   flightArea FlightArea?
 

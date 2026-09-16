@@ -12,8 +12,11 @@ export interface ApplicationDraftInput {
   flightTimeTo?: string;
   maxAltitudeM?: number;
   applicantCity?: string;
+  flightProvince?: string;
+  flightCity?: string;
   applicantPostalCode?: string;
   applicantAddress?: string;
+  teamMemberIds?: string[];
   flightArea?: {
     geometry: GeoJsonPolygon;
     centerLat: number;
