@@ -2,9 +2,12 @@
 import FlightAreaMap from '@/components/FlightAreaMap.vue';
 import CompanyLayout from '@/layouts/CompanyLayout.vue';
 import * as companyService from '@/services/company.service';
+import { resolveAssetUrl as resolveDroneAssetUrl } from '@/services/drones.service';
+import { resolveAssetUrl as resolveFriendAssetUrl } from '@/services/friends.service';
 import { useCompanyStore } from '@/stores/company.store';
 import { ACTIVITY_TYPE_LABELS } from '@/types/application';
 import { DISPATCH_STATUS_LABELS, type CompanyApplicationDetail } from '@/types/company';
+import { DRONE_TYPE_LABELS } from '@/types/drone';
 import { ArrowRight, CheckCircle2, XCircle } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -54,17 +57,51 @@ function formatDateTime(value: string | null): string {
   });
 }
 
+function imageTypeLabel(type: string): string {
+  const labels: Record<string, string> = {
+    SERIAL_LABEL: 'برچسب سریال',
+    PROPELLER: 'ملخ',
+    OVERALL: 'نمای کلی',
+    NATIONAL_ID_CARD: 'کارت ملی',
+    LICENSE: 'مجوز',
+  };
+  return labels[type] ?? type;
+}
+
+function verificationLabel(status: string): string {
+  return { PENDING: 'در انتظار بررسی', VERIFIED: 'تأییدشده', REJECTED: 'ردشده' }[status] ?? status;
+}
+
+function isPdfDocument(url: string): boolean {
+  return /\.pdf(?:$|[?#])/i.test(url);
+}
+
+function documentUrl(url: string): string {
+  return resolveDroneAssetUrl(url);
+}
+
 async function load() {
   loading.value = true;
   errorMessage.value = '';
   try {
-    const result = await companyService.viewApplication(applicationId);
+    const result = await companyService.getApplication(applicationId);
     detail.value = result;
   } catch (err: any) {
     errorMessage.value =
       err?.response?.data?.error?.message ?? 'دریافت اطلاعات درخواست با خطا مواجه شد.';
   } finally {
     loading.value = false;
+  }
+
+  if (detail.value?.dispatch.status === 'PENDING') {
+    companyService
+      .viewApplication(applicationId)
+      .then((result) => {
+        detail.value = result;
+      })
+      .catch(() => {
+        // شکست ثبت «مشاهده‌شده» نباید مانع نمایش اطلاعات درخواست شود.
+      });
   }
 }
 
@@ -150,6 +187,37 @@ async function confirmReject() {
             <p class="text-gray-800 font-mono text-xs">{{ detail.application.id }}</p>
           </div>
           <div>
+            <p class="text-gray-400 mb-1">استان و شهر عملیات</p>
+            <p class="text-gray-800">
+              {{ detail.application.flightProvince ?? '—' }} /
+              {{ detail.application.flightCity ?? '—' }}
+            </p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">کد ملی</p>
+            <p class="text-gray-800">
+              {{ detail.application.applicant.applicantProfile?.nationalId ?? '—' }}
+            </p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">شهر محل سکونت</p>
+            <p class="text-gray-800">
+              {{ detail.application.applicant.applicantProfile?.city ?? '—' }}
+            </p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">کد پستی</p>
+            <p class="text-gray-800">
+              {{ detail.application.applicant.applicantProfile?.postalCode ?? '—' }}
+            </p>
+          </div>
+          <div class="sm:col-span-2">
+            <p class="text-gray-400 mb-1">آدرس محل سکونت</p>
+            <p class="text-gray-800 leading-relaxed">
+              {{ detail.application.applicant.applicantProfile?.address ?? '—' }}
+            </p>
+          </div>
+          <div>
             <p class="text-gray-400 mb-1">تاریخ دریافت توسط شرکت</p>
             <p class="text-gray-800">{{ formatDateTime(detail.dispatch.assignedAt) }}</p>
           </div>
@@ -162,6 +230,195 @@ async function confirmReject() {
             <p class="text-gray-800">{{ formatDateTime(detail.dispatch.reviewedAt) }}</p>
           </div>
         </div>
+      </div>
+
+      <!-- جزئیات کامل پهپاد -->
+      <div v-if="detail.application.drone" class="bg-white rounded-xl shadow p-6">
+        <h2 class="font-bold text-gray-800 mb-4">جزئیات پهپاد</h2>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+          <div>
+            <p class="text-gray-400 mb-1">مدل</p>
+            <p class="text-gray-800">{{ detail.application.drone.model }}</p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">سازنده</p>
+            <p class="text-gray-800">{{ detail.application.drone.manufacturer }}</p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">نوع</p>
+            <p class="text-gray-800">{{ DRONE_TYPE_LABELS[detail.application.drone.droneType] }}</p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">شماره سریال اصلی</p>
+            <p class="text-gray-800">{{ detail.application.drone.serialNumber }}</p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">شماره سریال بدنه</p>
+            <p class="text-gray-800">{{ detail.application.drone.bodySerialNumber }}</p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">شماره سریال کنترلر</p>
+            <p class="text-gray-800">{{ detail.application.drone.controllerSerialNumber }}</p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">شماره ثبت</p>
+            <p class="text-gray-800">{{ detail.application.drone.registrationNumber ?? '—' }}</p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">وزن</p>
+            <p class="text-gray-800">{{ detail.application.drone.weightKg ?? '—' }} کیلوگرم</p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">برد</p>
+            <p class="text-gray-800">{{ detail.application.drone.rangeKm ?? '—' }} کیلومتر</p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">وضعیت تأیید پهپاد</p>
+            <p class="text-gray-800">
+              {{ verificationLabel(detail.application.drone.verificationStatus) }}
+            </p>
+          </div>
+        </div>
+        <div
+          v-if="detail.application.drone.images.length"
+          class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3"
+        >
+          <figure
+            v-for="image in detail.application.drone.images"
+            :key="image.id"
+            class="overflow-hidden rounded-lg border border-gray-200 bg-gray-50"
+          >
+            <img
+              :src="resolveDroneAssetUrl(image.url)"
+              :alt="imageTypeLabel(image.type)"
+              class="h-40 w-full object-contain"
+            />
+            <figcaption
+              class="border-t border-gray-200 px-3 py-2 text-center text-xs text-gray-600"
+            >
+              {{ imageTypeLabel(image.type) }}
+            </figcaption>
+          </figure>
+        </div>
+        <p v-else class="mt-4 text-sm text-gray-400">تصویری برای این پهپاد ثبت نشده است.</p>
+      </div>
+
+      <!-- مدارک بارگذاری‌شده -->
+      <div class="rounded-xl bg-white p-6 shadow">
+        <h2 class="mb-4 font-bold text-gray-800">مدارک درخواست</h2>
+
+        <div class="mb-4 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm">
+          <span class="text-gray-500">نام ارگان مرتبط با مجوز:</span>
+          <strong class="mr-2 text-gray-800">
+            {{ detail.application.permitOrganizationName ?? 'ثبت نشده' }}
+          </strong>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <article
+            v-for="document in [
+              {
+                label: 'تصویر کارت ملی',
+                url: detail.application.nationalCardDocumentUrl,
+              },
+              {
+                label: 'گواهینامه خلبان',
+                url: detail.application.activityLicenseDocumentUrl,
+              },
+              {
+                label: 'درخواست مجوز یا قرارداد',
+                url: detail.application.permitDocumentUrl,
+              },
+            ]"
+            :key="document.label"
+            class="overflow-hidden rounded-xl border border-gray-200 bg-gray-50"
+          >
+            <div class="border-b border-gray-200 px-4 py-3">
+              <h3 class="text-sm font-semibold text-gray-800">{{ document.label }}</h3>
+            </div>
+
+            <div v-if="document.url" class="p-3">
+              <img
+                v-if="!isPdfDocument(document.url)"
+                :src="documentUrl(document.url)"
+                :alt="document.label"
+                class="h-44 w-full rounded-lg bg-white object-contain"
+              />
+              <div
+                v-else
+                class="flex h-44 items-center justify-center rounded-lg bg-red-50 text-sm font-medium text-red-700"
+              >
+                فایل PDF
+              </div>
+
+              <a
+                :href="documentUrl(document.url)"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="mt-3 block rounded-lg bg-primary-600 px-3 py-2 text-center text-xs font-medium text-white transition hover:bg-primary-700"
+              >
+                مشاهده فایل
+              </a>
+            </div>
+            <p v-else class="p-5 text-sm text-gray-400">این مدرک بارگذاری نشده است.</p>
+          </article>
+        </div>
+      </div>
+
+      <!-- هم‌تیمی‌ها -->
+      <div class="bg-white rounded-xl shadow p-6">
+        <h2 class="font-bold text-gray-800 mb-4">هم‌تیمی‌ها</h2>
+        <div v-if="detail.application.teamMembers.length" class="space-y-5">
+          <article
+            v-for="member in detail.application.teamMembers"
+            :key="member.id"
+            class="rounded-xl border border-gray-200 p-4"
+          >
+            <h3 class="font-semibold text-gray-800">
+              {{ member.friend.firstName }} {{ member.friend.lastName }}
+            </h3>
+            <div class="mt-3 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <p class="text-gray-400 mb-1">کد ملی</p>
+                <p>{{ member.friend.nationalId }}</p>
+              </div>
+              <div>
+                <p class="text-gray-400 mb-1">تاریخ تولد</p>
+                <p>{{ formatDate(member.friend.birthDate) }}</p>
+              </div>
+              <div>
+                <p class="text-gray-400 mb-1">تلفن</p>
+                <p>{{ member.friend.phone }}</p>
+              </div>
+              <div>
+                <p class="text-gray-400 mb-1">آدرس</p>
+                <p>{{ member.friend.address ?? '—' }}</p>
+              </div>
+            </div>
+            <div
+              v-if="member.friend.images.length"
+              class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4"
+            >
+              <figure
+                v-for="image in member.friend.images"
+                :key="image.id"
+                class="overflow-hidden rounded-lg border border-gray-200 bg-gray-50"
+              >
+                <img
+                  :src="resolveFriendAssetUrl(image.url)"
+                  :alt="imageTypeLabel(image.type)"
+                  class="h-36 w-full object-contain"
+                />
+                <figcaption
+                  class="border-t border-gray-200 px-2 py-1.5 text-center text-xs text-gray-600"
+                >
+                  {{ imageTypeLabel(image.type) }}
+                </figcaption>
+              </figure>
+            </div>
+          </article>
+        </div>
+        <p v-else class="text-sm text-gray-400">برای این درخواست هم‌تیمی ثبت نشده است.</p>
       </div>
 
       <!-- اطلاعات متقاضی و پرواز -->
@@ -184,6 +441,37 @@ async function confirmReject() {
                   ? ACTIVITY_TYPE_LABELS[detail.application.activityType]
                   : '—'
               }}
+            </p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">استان و شهر عملیات</p>
+            <p class="text-gray-800">
+              {{ detail.application.flightProvince ?? '—' }} /
+              {{ detail.application.flightCity ?? '—' }}
+            </p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">کد ملی</p>
+            <p class="text-gray-800">
+              {{ detail.application.applicant.applicantProfile?.nationalId ?? '—' }}
+            </p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">شهر محل سکونت</p>
+            <p class="text-gray-800">
+              {{ detail.application.applicant.applicantProfile?.city ?? '—' }}
+            </p>
+          </div>
+          <div>
+            <p class="text-gray-400 mb-1">کد پستی</p>
+            <p class="text-gray-800">
+              {{ detail.application.applicant.applicantProfile?.postalCode ?? '—' }}
+            </p>
+          </div>
+          <div class="sm:col-span-2">
+            <p class="text-gray-400 mb-1">آدرس محل سکونت</p>
+            <p class="text-gray-800 leading-relaxed">
+              {{ detail.application.applicant.applicantProfile?.address ?? '—' }}
             </p>
           </div>
           <div>

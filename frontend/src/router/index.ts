@@ -132,6 +132,16 @@ const router = createRouter({
     },
 
     {
+      path: '/approved-licenses',
+      name: 'approved-licenses',
+      component: () => import('@/pages/applicant/ApprovedLicensesPage.vue'),
+      meta: {
+        requiresAuth: true,
+        roles: ['APPLICANT'],
+      },
+    },
+
+    {
       path: '/applications/new',
       name: 'application-new',
       component: () => import('@/pages/applicant/ApplicationFormPage.vue'),

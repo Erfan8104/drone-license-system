@@ -1,6 +1,7 @@
 import type { GeoJsonPolygon } from './flightArea';
 import type { ActivityType, ApplicationStatus } from './application';
 import type { Drone } from './drone';
+import type { Friend } from './friend';
 
 export type CompanyStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REJECTED';
 
@@ -56,6 +57,18 @@ export interface DispatchApplicant {
   fullName: string;
   phone: string | null;
   email: string;
+  applicantProfile?: {
+    nationalId: string | null;
+    address: string | null;
+    city: string | null;
+    postalCode: string | null;
+  } | null;
+}
+
+export interface DispatchTeamMember {
+  id: string;
+  friendId: string;
+  friend: Friend;
 }
 
 export interface DispatchApplicationSummary {
@@ -67,6 +80,11 @@ export interface DispatchApplicationSummary {
   flightTimeTo: string | null;
   maxAltitudeM: number | null;
   description: string | null;
+  flightProvince: string | null;
+  flightCity: string | null;
+  applicantCity?: string | null;
+  applicantPostalCode?: string | null;
+  applicantAddress?: string | null;
   createdAt: string;
   submittedAt: string | null;
   applicant: DispatchApplicant;
@@ -77,6 +95,11 @@ export interface DispatchApplicationSummary {
     centerLat: number;
     centerLng: number;
   } | null;
+  teamMembers: DispatchTeamMember[];
+  permitDocumentUrl?: string | null;
+  permitOrganizationName?: string | null;
+  nationalCardDocumentUrl?: string | null;
+  activityLicenseDocumentUrl?: string | null;
 }
 
 // یک ردیف در لیست «درخواست‌های ارسال‌شده به شرکت»

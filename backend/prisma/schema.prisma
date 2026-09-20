@@ -256,6 +256,10 @@ model LicenseApplication {
   flightTimeTo   String?
   maxAltitudeM   Int?              @default(120)
   description    String?           @db.VarChar(2000)
+  permitDocumentUrl       String?
+  permitOrganizationName  String?
+  nationalCardDocumentUrl    String?
+  activityLicenseDocumentUrl String?
 
   applicantCity       String?
   applicantPostalCode String?

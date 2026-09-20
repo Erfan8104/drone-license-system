@@ -15,6 +15,10 @@ export interface DraftInput {
   flightProvince?: string;
   flightCity?: string;
   teamMemberIds?: string[];
+  permitDocumentUrl?: string;
+  permitOrganizationName?: string;
+  nationalCardDocumentUrl?: string;
+  activityLicenseDocumentUrl?: string;
 }
 
 export interface CreateApplicationInput {
@@ -32,6 +36,10 @@ export interface CreateApplicationInput {
   flightProvince?: string;
   flightCity?: string;
   teamMemberIds?: string[];
+  permitDocumentUrl?: string;
+  permitOrganizationName?: string;
+  nationalCardDocumentUrl?: string;
+  activityLicenseDocumentUrl?: string;
   flightArea?: {
     geometry: any;
     centerLat: number;
@@ -98,6 +106,10 @@ export async function createLicenseApplication(data: CreateApplicationInput) {
         applicantAddress: data.applicantAddress,
         flightProvince: data.flightProvince,
         flightCity: data.flightCity,
+        permitDocumentUrl: data.permitDocumentUrl,
+        permitOrganizationName: data.permitOrganizationName,
+        nationalCardDocumentUrl: data.nationalCardDocumentUrl,
+        activityLicenseDocumentUrl: data.activityLicenseDocumentUrl,
         status: 'SUBMITTED',
         teamMembers: teamMemberIds.length
           ? { create: teamMemberIds.map((friendId) => ({ friendId })) }
@@ -195,6 +207,10 @@ export async function createDraft(userId: string, input: DraftInput) {
       maxAltitudeM: input.maxAltitudeM,
       flightProvince: input.flightProvince,
       flightCity: input.flightCity,
+      permitDocumentUrl: input.permitDocumentUrl,
+      permitOrganizationName: input.permitOrganizationName,
+      nationalCardDocumentUrl: input.nationalCardDocumentUrl,
+      activityLicenseDocumentUrl: input.activityLicenseDocumentUrl,
       status: 'DRAFT',
       teamMembers: teamMemberIds.length
         ? { create: teamMemberIds.map((friendId) => ({ friendId })) }
@@ -229,6 +245,10 @@ export async function updateDraft(userId: string, id: string, input: DraftInput)
       maxAltitudeM: input.maxAltitudeM,
       flightProvince: input.flightProvince,
       flightCity: input.flightCity,
+      permitDocumentUrl: input.permitDocumentUrl,
+      permitOrganizationName: input.permitOrganizationName,
+      nationalCardDocumentUrl: input.nationalCardDocumentUrl,
+      activityLicenseDocumentUrl: input.activityLicenseDocumentUrl,
       teamMembers:
         teamMemberIds !== undefined
           ? {
@@ -258,6 +278,8 @@ export async function submitApplication(userId: string, id: string) {
     maxAltitudeM: application.maxAltitudeM,
     flightProvince: application.flightProvince,
     flightCity: application.flightCity,
+    permitDocumentUrl: application.permitDocumentUrl,
+    permitOrganizationName: application.permitOrganizationName,
   });
   throwIfInvalid(errors);
 

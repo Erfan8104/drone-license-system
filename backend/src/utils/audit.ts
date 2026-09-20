@@ -22,6 +22,8 @@ export const AUDIT_ACTIONS = {
   DRONE_VERIFIED: 'DRONE_VERIFIED',
   DRONE_REJECTED: 'DRONE_REJECTED',
   DRONE_VERIFICATION_RESET: 'DRONE_VERIFICATION_RESET',
+  // Phase 2 (پنل شرکت) — تغییر رمز عبور (عمومی برای همه نقش‌ها)
+  PASSWORD_CHANGED: 'PASSWORD_CHANGED',
 } as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

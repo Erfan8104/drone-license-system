@@ -3,6 +3,7 @@ import { authMiddleware, roleMiddleware } from '../../middlewares/auth.middlewar
 import { asyncHandler } from '../../utils/asyncHandler';
 import * as applicationsController from './applications.controller';
 import flightAreaRoutes from '../flight-areas/flight-areas.routes';
+import { applicationDocumentFields } from '../../config/upload';
 
 const router = Router();
 
@@ -10,9 +11,13 @@ const router = Router();
 router.use(authMiddleware, roleMiddleware(['APPLICANT']));
 
 router.get('/', asyncHandler(applicationsController.listApplications));
-router.post('/', asyncHandler(applicationsController.createApplication));
+router.post('/', applicationDocumentFields, asyncHandler(applicationsController.createApplication));
 router.get('/:id', asyncHandler(applicationsController.getApplication));
-router.patch('/:id', asyncHandler(applicationsController.updateApplication));
+router.patch(
+  '/:id',
+  applicationDocumentFields,
+  asyncHandler(applicationsController.updateApplication),
+);
 router.delete('/:id', asyncHandler(applicationsController.deleteApplication));
 router.post('/:id/submit', asyncHandler(applicationsController.submitApplication));
 

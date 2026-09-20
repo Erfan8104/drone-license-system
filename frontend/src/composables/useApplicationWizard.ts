@@ -1,8 +1,9 @@
 import { computed, reactive, ref } from 'vue';
+import type { ActivityType } from '@/types/application';
 
 export interface ApplicationWizardForm {
   droneId: string;
-  activityType: string;
+  activityType: ActivityType | '';
   description: string;
   flightDate: string;
   flightTimeFrom: string;

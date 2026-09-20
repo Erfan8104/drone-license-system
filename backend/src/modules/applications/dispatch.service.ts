@@ -1,6 +1,9 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/prisma';
-import { notifyApplicationStatusChange } from '../notifications/notifications.service';
+import {
+  notifyApplicationStatusChange,
+  notifyCompanyUsers,
+} from '../notifications/notifications.service';
 
 // Phase 5.5 — Geographic Matching + Application Dispatch
 //
@@ -88,6 +91,19 @@ export async function dispatchApplication(
     applicationId,
     'درخواست شما ارسال شد',
     'درخواست مجوز پرواز شما برای بررسی به شرکت‌(های) مربوطه ارسال شد.',
+  );
+
+  // Phase 1 (company-panel) — به کاربر(های) هر شرکتِ واجد شرایط اعلان می‌دهیم که
+  // یک درخواست جدید در انتظار بررسی آن‌ها قرار گرفته است.
+  await Promise.all(
+    companyIds.map((companyId) =>
+      notifyCompanyUsers(
+        companyId,
+        'درخواست جدید برای بررسی',
+        'یک درخواست مجوز پرواز جدید برای بررسی به شرکت شما ارسال شد.',
+        applicationId,
+      ),
+    ),
   );
 
   return { status: 'DISPATCHED', companyIds };

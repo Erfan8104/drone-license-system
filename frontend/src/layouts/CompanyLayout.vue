@@ -45,7 +45,12 @@ const todayLabel = computed(() => {
   }
 });
 
-const navItems = [
+const navItems: Array<{
+  to: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  badge?: () => number;
+}> = [
   {
     to: '/company/dashboard',
     label: 'داشبورد',
@@ -67,7 +72,7 @@ const navItems = [
     label: 'پروفایل شرکت',
     icon: Building2,
   },
-] as const;
+];
 
 function isActive(path: string) {
   return route.path === path || route.path.startsWith(path + '/');

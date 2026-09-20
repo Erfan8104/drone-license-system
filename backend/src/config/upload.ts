@@ -91,3 +91,46 @@ export const friendImageUpload = multer({
 export function toFriendPublicUrl(ownerId: string, filename: string): string {
   return `/uploads/friends/${ownerId}/${filename}`;
 }
+
+// مدارک مرتبط با درخواست مجوز
+export const APPLICATION_UPLOAD_ROOT = path.join(process.cwd(), 'uploads', 'applications');
+
+if (!fs.existsSync(APPLICATION_UPLOAD_ROOT)) {
+  fs.mkdirSync(APPLICATION_UPLOAD_ROOT, { recursive: true });
+}
+
+const applicationStorage = multer.diskStorage({
+  destination: (req, _file, cb) => {
+    const ownerId = req.user!.userId;
+    const dir = path.join(APPLICATION_UPLOAD_ROOT, ownerId);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    cb(null, dir);
+  },
+  filename: (_req, file, cb) => {
+    const ext = path.extname(file.originalname);
+    const unique = `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+    cb(null, unique);
+  },
+});
+
+export const applicationDocumentUpload = multer({
+  storage: applicationStorage,
+  limits: { fileSize: 5 * 1024 * 1024, files: 3 },
+  fileFilter: (_req, file, cb) => {
+    if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(file.mimetype)) {
+      cb(new Error('INVALID_FILE_TYPE'));
+      return;
+    }
+    cb(null, true);
+  },
+});
+
+export const applicationDocumentFields = applicationDocumentUpload.fields([
+  { name: 'permitDocument', maxCount: 1 },
+  { name: 'nationalCardDocument', maxCount: 1 },
+  { name: 'activityLicenseDocument', maxCount: 1 },
+]);
+
+export function toApplicationPublicUrl(ownerId: string, filename: string): string {
+  return `/uploads/applications/${ownerId}/${filename}`;
+}

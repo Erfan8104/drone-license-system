@@ -10,7 +10,9 @@ import ApplicationNavigation from '@/components/application/ApplicationNavigatio
 import ApplicationStepper from '@/components/application/ApplicationStepper.vue';
 
 import ApplicantInfoStep from '@/pages/applicant/application-steps/ApplicantInfoStep.vue';
-import DocumentsStep from '@/pages/applicant/application-steps/DocumentsStep.vue';
+import DocumentsStep, {
+  type ApplicationDocument,
+} from '@/pages/applicant/application-steps/DocumentsStep.vue';
 import DroneInfoStep from '@/pages/applicant/application-steps/DroneInfoStep.vue';
 import TeammatesStep from '@/pages/applicant/application-steps/TeammatesStep.vue';
 import FlightAreaStep from '@/pages/applicant/application-steps/FlightAreaStep.vue';
@@ -104,17 +106,7 @@ const activeApplicationId = ref<string | undefined>(routeApplicationId);
  *
  * بعداً در صورت اضافه شدن API مدارک، این بخش به service متصل می‌شود.
  */
-const documents = ref<
-  Array<{
-    id?: string;
-    name: string;
-    description?: string;
-    fileName?: string;
-    fileUrl?: string;
-    required?: boolean;
-    uploaded?: boolean;
-  }>
->([
+const documents = ref<ApplicationDocument[]>([
   {
     id: 'national-card',
     name: 'تصویر کارت ملی',
@@ -126,6 +118,13 @@ const documents = ref<
     id: 'activity-license',
     name: 'گواهینامه خلبان',
     description: 'مدرک مرتبط با فعالیت پروازی',
+    required: true,
+    uploaded: false,
+  },
+  {
+    id: 'permit-document',
+    name: 'تصویر درخواست مجوز یا قرارداد',
+    description: 'تصویر درخواست مجوز یا قرارداد مرتبط با عملیات پروازی',
     required: true,
     uploaded: false,
   },
@@ -204,6 +203,12 @@ function clearMessages() {
 }
 
 function buildPayload() {
+  const permitDocument = documents.value.find((document) => document.id === 'permit-document');
+  const nationalCardDocument = documents.value.find((document) => document.id === 'national-card');
+  const activityLicenseDocument = documents.value.find(
+    (document) => document.id === 'activity-license',
+  );
+
   return {
     droneId: form.droneId || undefined,
 
@@ -223,6 +228,10 @@ function buildPayload() {
     flightCity: form.flightCity.trim() || undefined,
 
     teamMemberIds: form.teamMemberIds.length ? form.teamMemberIds : undefined,
+    permitDocument: permitDocument?.file,
+    permitOrganizationName: permitDocument?.organizationName?.trim() || undefined,
+    nationalCardDocument: nationalCardDocument?.file,
+    activityLicenseDocument: activityLicenseDocument?.file,
   };
 }
 
@@ -345,6 +354,25 @@ async function loadApplication() {
     // TODO: بعد از افزودن فیلد teamMembers به types/application.ts، کست «as any» را حذف کن.
     form.teamMemberIds = ((app as any).teamMembers ?? []).map((member: any) => member.friendId);
 
+    const permitDocument = documents.value.find((document) => document.id === 'permit-document');
+    if (permitDocument) {
+      permitDocument.uploaded = !!(app as any).permitDocumentUrl;
+      permitDocument.fileUrl = (app as any).permitDocumentUrl ?? undefined;
+      permitDocument.organizationName = (app as any).permitOrganizationName ?? '';
+    }
+
+    const savedDocuments = [
+      { id: 'national-card', url: (app as any).nationalCardDocumentUrl },
+      { id: 'activity-license', url: (app as any).activityLicenseDocumentUrl },
+    ];
+    savedDocuments.forEach(({ id, url }) => {
+      const document = documents.value.find((item) => item.id === id);
+      if (document) {
+        document.uploaded = !!url;
+        document.fileUrl = url ?? undefined;
+      }
+    });
+
     const savedFlightArea = await flightAreasService.getFlightArea(routeApplicationId);
 
     flightArea.value = savedFlightArea?.geometry ?? null;
@@ -416,7 +444,16 @@ function handleDocumentRemove(document: any) {
     documents.value[index].uploaded = false;
     documents.value[index].fileName = undefined;
     documents.value[index].fileUrl = undefined;
+    documents.value[index].file = undefined;
+    if (documents.value[index].id === 'permit-document') {
+      documents.value[index].organizationName = '';
+    }
   }
+}
+
+function handleDocumentOrganizationUpdate(document: any, value: string) {
+  const item = documents.value.find((entry) => entry.id === document.id);
+  if (item) item.organizationName = value;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -439,6 +476,12 @@ function validateCurrentStep(): boolean {
       if (hasMissingRequired) {
         errorMessage.value = 'برای ادامه باید تمام مدارک الزامی را بارگذاری کنید.';
 
+        return false;
+      }
+
+      const permitDocument = documents.value.find((document) => document.id === 'permit-document');
+      if (!permitDocument?.organizationName?.trim()) {
+        errorMessage.value = 'لطفاً نام ارگان مرتبط با مجوز را وارد کنید.';
         return false;
       }
 
@@ -804,6 +847,7 @@ const reviewDrone = computed(() => {
               :read-only="isReadOnly"
               @upload="handleDocumentUpload"
               @remove="handleDocumentRemove"
+              @update-organization="handleDocumentOrganizationUpdate"
             />
 
             <!-- ========================================================== -->

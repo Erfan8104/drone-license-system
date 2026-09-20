@@ -1,5 +1,9 @@
+import bcrypt from 'bcrypt';
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../middlewares/error.middleware';
+import { AUDIT_ACTIONS, recordAudit } from '../../utils/audit';
+
+const SALT_ROUNDS = 10;
 
 export interface UpsertProfileInput {
   nationalId?: string;
@@ -45,4 +49,35 @@ export async function upsertMyProfile(userId: string, input: UpsertProfileInput)
   });
 
   return profile;
+}
+
+// Phase 2 (پنل شرکت) — تغییر رمز عبور؛ برای همهٔ نقش‌ها (متقاضی/شرکت/کارشناس/ادمین) کاربرد دارد.
+export async function changeMyPassword(
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) {
+    throw new AppError(404, 'USER_NOT_FOUND', 'کاربر یافت نشد.');
+  }
+
+  const isMatch = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!isMatch) {
+    throw new AppError(401, 'INVALID_CURRENT_PASSWORD', 'رمز عبور فعلی صحیح نیست.');
+  }
+
+  const newPasswordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+
+  await prisma.user.update({
+    where: { id: userId },
+    data: { passwordHash: newPasswordHash },
+  });
+
+  await recordAudit(prisma, {
+    actorUserId: userId,
+    action: AUDIT_ACTIONS.PASSWORD_CHANGED,
+    entityType: 'User',
+    entityId: userId,
+  });
 }

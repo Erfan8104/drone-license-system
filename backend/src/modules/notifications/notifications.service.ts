@@ -43,6 +43,32 @@ export async function notifyApplicationStatusChange(
   });
 }
 
+// Phase 1 (company-panel) — اعلان به تمام کاربر(های) یک شرکت (فعلاً هر شرکت یک کاربر دارد،
+// اما این تابع برای پشتیبانی از چند کاربر در آینده هم به‌صورت عمومی نوشته شده است).
+export async function notifyCompanyUsers(
+  companyId: string,
+  title: string,
+  message: string,
+  relatedApplicationId?: string,
+) {
+  const companyUsers = await prisma.user.findMany({
+    where: { companyId, isActive: true },
+    select: { id: true },
+  });
+
+  if (companyUsers.length === 0) return;
+
+  await prisma.notification.createMany({
+    data: companyUsers.map((u) => ({
+      userId: u.id,
+      title,
+      message,
+      type: 'APPLICATION_STATUS_CHANGED' as const,
+      relatedApplicationId,
+    })),
+  });
+}
+
 export async function listMyNotifications(userId: string, limit = 20) {
   return prisma.notification.findMany({
     where: { userId },

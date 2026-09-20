@@ -20,6 +20,16 @@ export function validateDraftInput(body: Record<string, unknown>): FieldError[] 
   const errors: FieldError[] = [];
   const { droneId, activityType, maxAltitudeM, teamMemberIds, flightProvince, flightCity } = body;
 
+  if (
+    body.permitOrganizationName !== undefined &&
+    (typeof body.permitOrganizationName !== 'string' || !body.permitOrganizationName.trim())
+  ) {
+    errors.push({
+      field: 'permitOrganizationName',
+      message: 'نام ارگان مرتبط با مجوز نامعتبر است.',
+    });
+  }
+
   if (droneId !== undefined && (typeof droneId !== 'string' || droneId.trim().length === 0)) {
     errors.push({ field: 'droneId', message: 'شناسه پهپاد نامعتبر است.' });
   }
@@ -68,6 +78,8 @@ export function validateSubmitReadiness(app: {
   maxAltitudeM: number | null;
   flightProvince: string | null;
   flightCity: string | null;
+  permitDocumentUrl: string | null;
+  permitOrganizationName: string | null;
 }): FieldError[] {
   const errors: FieldError[] = [];
 
@@ -85,6 +97,16 @@ export function validateSubmitReadiness(app: {
     errors.push({ field: 'flightProvince', message: 'استان محل اجرای عملیات الزامی است.' });
   if (!app.flightCity?.trim())
     errors.push({ field: 'flightCity', message: 'شهر محل اجرای عملیات الزامی است.' });
+  if (!app.permitDocumentUrl)
+    errors.push({
+      field: 'permitDocumentUrl',
+      message: 'تصویر درخواست مجوز یا قرارداد الزامی است.',
+    });
+  if (!app.permitOrganizationName?.trim())
+    errors.push({
+      field: 'permitOrganizationName',
+      message: 'نام ارگان مرتبط با مجوز الزامی است.',
+    });
 
   // توجه: انتخاب هم‌تیمی الزامی نیست؛ اگر بخواهی اجباری شود،
   // اینجا یک شرط برای حداقل یک عضو تیم اضافه کن.

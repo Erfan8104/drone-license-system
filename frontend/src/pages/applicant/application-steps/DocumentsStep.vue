@@ -10,6 +10,8 @@ export interface ApplicationDocument {
   fileUrl?: string;
   required?: boolean;
   uploaded?: boolean;
+  file?: File;
+  organizationName?: string;
 }
 
 const props = withDefaults(
@@ -26,6 +28,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'upload', document: ApplicationDocument): void;
   (e: 'remove', document: ApplicationDocument): void;
+  (e: 'update-organization', document: ApplicationDocument, value: string): void;
 }>();
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // ۵ مگابایت
@@ -81,6 +84,7 @@ function handleFileChange(event: Event, document: ApplicationDocument) {
   emit('upload', {
     ...document,
     fileName: file.name,
+    file,
   });
 
   input.value = '';
@@ -234,6 +238,26 @@ function getDocumentStatus(document: ApplicationDocument) {
                 فایل:
                 {{ document.fileName }}
               </p>
+
+              <div v-if="document.id === 'permit-document'" class="mt-3">
+                <label
+                  class="text-xs font-medium text-gray-700"
+                  :for="`${documentKey(document)}-organization`"
+                >
+                  نام ارگان مرتبط با مجوز
+                </label>
+                <input
+                  :id="`${documentKey(document)}-organization`"
+                  :value="document.organizationName ?? ''"
+                  type="text"
+                  :disabled="readOnly"
+                  placeholder="نام ارگان را وارد کنید"
+                  class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100 disabled:bg-gray-50"
+                  @input="
+                    emit('update-organization', document, ($event.target as HTMLInputElement).value)
+                  "
+                />
+              </div>
 
               <!-- خطای حجم فایل -->
               <p

@@ -1,6 +1,7 @@
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../middlewares/error.middleware';
 import { AUDIT_ACTIONS, recordAudit } from '../../utils/audit';
+import { notifyApplicationStatusChange } from '../notifications/notifications.service';
 
 // ===================== Profile =====================
 
@@ -189,9 +190,26 @@ export async function getApplicationDetail(companyId: string, applicationId: str
   const application = await prisma.licenseApplication.findUnique({
     where: { id: applicationId },
     include: {
-      user: { select: { id: true, fullName: true, phone: true, email: true } },
-      drone: true,
+      user: {
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          email: true,
+          applicantProfile: true,
+        },
+      },
+      drone: {
+        include: {
+          images: true,
+        },
+      },
       flightArea: true,
+      teamMembers: {
+        include: {
+          friend: { include: { images: true } },
+        },
+      },
       approvedCompany: { select: { id: true, name: true } },
     },
   });
@@ -293,6 +311,13 @@ export async function approveApplication(
     });
   });
 
+  // Phase 1 (company-panel) — قبلاً اینجا هیچ اعلانی برای متقاضی ارسال نمی‌شد؛ این باگ رفع شد.
+  await notifyApplicationStatusChange(
+    applicationId,
+    'درخواست شما تأیید شد',
+    `درخواست مجوز پرواز شما توسط شرکت «${company.name}» تأیید شد.`,
+  );
+
   return getApplicationDetail(companyId, applicationId);
 }
 
@@ -313,7 +338,7 @@ export async function rejectApplication(
     throw new AppError(403, 'COMPANY_INACTIVE', 'شرکت شما در وضعیت فعال نیست.');
   }
 
-  await prisma.$transaction(async (tx) => {
+  const fullyRejected = await prisma.$transaction(async (tx) => {
     const dispatchUpdate = await tx.applicationDispatch.updateMany({
       where: { applicationId, companyId, status: { in: ['PENDING', 'VIEWED'] } },
       data: { status: 'REJECTED', reviewedAt: new Date(), reviewNote: reason },
@@ -331,12 +356,14 @@ export async function rejectApplication(
       where: { applicationId, status: { in: ['PENDING', 'VIEWED'] } },
     });
 
+    let didFullyReject = false;
     if (remaining === 0) {
       // اطمینان از این‌که در همین حین توسط شرکت دیگری Approve نشده باشد.
-      await tx.licenseApplication.updateMany({
+      const finalReject = await tx.licenseApplication.updateMany({
         where: { id: applicationId, approvedCompanyId: null },
         data: { status: 'REJECTED' },
       });
+      didFullyReject = finalReject.count > 0;
     }
 
     await recordAudit(tx, {
@@ -344,9 +371,22 @@ export async function rejectApplication(
       action: AUDIT_ACTIONS.APPLICATION_REJECTED,
       entityType: 'LicenseApplication',
       entityId: applicationId,
-      metadata: { companyId, reason },
+      metadata: { companyId, reason, fullyRejected: didFullyReject },
     });
+
+    return didFullyReject;
   });
+
+  // Phase 1 (company-panel) — قبلاً اینجا هیچ اعلانی برای متقاضی ارسال نمی‌شد؛ این باگ رفع شد.
+  // فقط وقتی همهٔ شرکت‌های واجد شرایط رد کرده باشند (تصمیم نهایی)، به متقاضی اطلاع می‌دهیم؛
+  // رد یک‌شرکت به‌تنهایی درحالی‌که شرکت‌های دیگر هنوز در حال بررسی‌اند، اعلان جداگانه ندارد.
+  if (fullyRejected) {
+    await notifyApplicationStatusChange(
+      applicationId,
+      'درخواست شما رد شد',
+      `درخواست مجوز پرواز شما توسط شرکت «${company.name}» رد شد. دلیل: ${reason}`,
+    );
+  }
 
   return getApplicationDetail(companyId, applicationId);
 }

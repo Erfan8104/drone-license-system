@@ -2,6 +2,46 @@ import { Request, Response } from 'express';
 import * as applicationsService from './applications.service';
 import { throwIfInvalid, validateDraftInput } from './applications.validation';
 import { createLicenseApplication } from './applications.service';
+import { toApplicationPublicUrl } from '../../config/upload';
+
+function parseMultipartValue(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+}
+
+function parseMultipartNumber(value: unknown): unknown {
+  if (typeof value !== 'string' || value.trim() === '') return value;
+
+  const parsed = Number(value);
+  return Number.isNaN(parsed) ? value : parsed;
+}
+
+function normalizeApplicationInput(req: Request) {
+  const input = { ...req.body } as Record<string, unknown>;
+  input.teamMemberIds = parseMultipartValue(input.teamMemberIds);
+  input.flightArea = parseMultipartValue(input.flightArea);
+  input.maxAltitudeM = parseMultipartNumber(input.maxAltitudeM);
+
+  const files = (req.files ?? {}) as Record<string, Express.Multer.File[]>;
+  const fieldToUrl = {
+    permitDocument: 'permitDocumentUrl',
+    nationalCardDocument: 'nationalCardDocumentUrl',
+    activityLicenseDocument: 'activityLicenseDocumentUrl',
+  } as const;
+
+  Object.entries(fieldToUrl).forEach(([fileField, urlField]) => {
+    const file = files[fileField]?.[0];
+    if (file) {
+      input[urlField] = toApplicationPublicUrl(req.user!.userId, file.filename);
+    }
+  });
+
+  return input;
+}
 
 export async function listApplications(req: Request, res: Response) {
   const applicantId = req.user!.userId;
@@ -52,11 +92,12 @@ export async function getApplication(req: Request, res: Response) {
 }
 
 export async function createApplication(req: Request, res: Response) {
-  const errors = validateDraftInput(req.body);
+  const input = normalizeApplicationInput(req);
+  const errors = validateDraftInput(input);
   throwIfInvalid(errors);
 
   const applicantId = req.user!.userId;
-  const application = await applicationsService.createDraft(applicantId, req.body);
+  const application = await applicationsService.createDraft(applicantId, input);
 
   res.status(201).json({
     success: true,
@@ -66,11 +107,12 @@ export async function createApplication(req: Request, res: Response) {
 }
 
 export async function updateApplication(req: Request, res: Response) {
-  const errors = validateDraftInput(req.body);
+  const input = normalizeApplicationInput(req);
+  const errors = validateDraftInput(input);
   throwIfInvalid(errors);
 
   const applicantId = req.user!.userId;
-  const application = await applicationsService.updateDraft(applicantId, req.params.id, req.body);
+  const application = await applicationsService.updateDraft(applicantId, req.params.id, input);
 
   res.status(200).json({
     success: true,

@@ -48,6 +48,34 @@ function imageCard(url: string, label: string): string {
   return `<figure class="image-card"><img crossorigin="anonymous" src="${escapeHtml(resolveAssetUrl(url))}" alt="${escapeHtml(label)}" /><figcaption>${escapeHtml(label)}</figcaption></figure>`;
 }
 
+function isPdf(url: string): boolean {
+  return /\.pdf(?:$|[?#])/i.test(url);
+}
+
+function permitDocumentMarkup(application: LicenseApplication): string {
+  if (!application.permitDocumentUrl) {
+    return '<p class="muted">مدرک درخواست مجوز یا قرارداد ثبت نشده است.</p>';
+  }
+
+  const documentUrl = resolveAssetUrl(application.permitDocumentUrl);
+  const documentLink = `<a class="document-link" href="${escapeHtml(documentUrl)}">مشاهده فایل مدرک</a>`;
+
+  if (isPdf(application.permitDocumentUrl)) {
+    return `${row('فایل مدرک', 'فایل PDF بارگذاری شده')} ${documentLink}`;
+  }
+
+  return `<div class="images">${imageCard(application.permitDocumentUrl, 'تصویر درخواست مجوز یا قرارداد')}</div>`;
+}
+
+function documentMarkup(url: string | null | undefined, label: string): string {
+  if (!url) return `<p class="muted">${escapeHtml(label)} ثبت نشده است.</p>`;
+  const documentUrl = resolveAssetUrl(url);
+  if (isPdf(url)) {
+    return `${row(label, 'فایل PDF بارگذاری شده')}<a class="document-link" href="${escapeHtml(documentUrl)}">مشاهده فایل</a>`;
+  }
+  return `<div class="images">${imageCard(url, label)}</div>`;
+}
+
 function buildDocument(application: LicenseApplication): HTMLDivElement {
   const root = document.createElement('div');
   root.dir = 'rtl';
@@ -81,6 +109,7 @@ function buildDocument(application: LicenseApplication): HTMLDivElement {
       .image-card { width: 208px; margin: 0; border: 1px solid #dce3ea; padding: 7px; text-align: center; page-break-inside: avoid; }
       .image-card img { display: block; width: 192px; height: 130px; object-fit: contain; background: #f5f7f9; }
       figcaption { color: #637083; font-size: 11px; margin-top: 3px; }
+      .document-link { display: inline-block; margin-top: 8px; color: #1769aa; font-size: 12px; text-decoration: underline; }
       .team { border: 1px solid #dce3ea; padding: 12px; margin-top: 12px; page-break-inside: avoid; }
       .team h3 { margin: 0 0 5px; color: #0d4f7d; font-size: 15px; }
       .footer { margin-top: 28px; color: #8793a0; font-size: 11px; text-align: center; }
@@ -97,6 +126,8 @@ function buildDocument(application: LicenseApplication): HTMLDivElement {
     </div>${droneImages.length ? `<div class="images">${droneImages.map((image) => imageCard(image.url, labels.imageType[image.type] ?? image.type)).join('')}</div>` : '<p class="muted">تصویری برای پهپاد ثبت نشده است.</p>'}</section>
     <section class="section"><h2>هم‌تیمی‌ها</h2>${teamMembers.length ? teamMembers.map(({ friend }) => `<div class="team"><h3>${escapeHtml(`${friend.firstName} ${friend.lastName}`)}</h3><div class="grid">${row('کد ملی', friend.nationalId)}${row('تلفن', friend.phone)}${row('تاریخ تولد', friend.birthDate)}${row('آدرس', friend.address)}</div>${friend.images?.length ? `<div class="images">${friend.images.map((image) => imageCard(image.url, labels.imageType[image.type] ?? image.type)).join('')}</div>` : '<p class="muted">تصویری برای این هم‌تیمی ثبت نشده است.</p>'}</div>`).join('') : '<p class="muted">هم‌تیمی‌ای برای این درخواست ثبت نشده است.</p>'}</section>
     <section class="section"><h2>محدوده پرواز</h2>${application.flightArea ? `<div class="grid">${row('عرض جغرافیایی مرکز', application.flightArea.centerLat)}${row('طول جغرافیایی مرکز', application.flightArea.centerLng)}${row('مختصات محدوده', coordinates)}</div>` : '<p class="muted">محدوده پرواز ثبت نشده است.</p>'}</section>
+    <section class="section"><h2>مدرک درخواست مجوز یا قرارداد</h2>${row('نام ارگان مرتبط با مجوز', application.permitOrganizationName)}${permitDocumentMarkup(application)}</section>
+    <section class="section"><h2>سایر مدارک بارگذاری‌شده</h2>${documentMarkup(application.nationalCardDocumentUrl, 'تصویر کارت ملی')}${documentMarkup(application.activityLicenseDocumentUrl, 'گواهینامه خلبان')}</section>
     <div class="footer">این فایل از سامانه صدور مجوز پرواز پهپاد تولید شده است.</div>
   `;
 

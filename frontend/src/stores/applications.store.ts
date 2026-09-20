@@ -20,6 +20,8 @@ export const useApplicationsStore = defineStore('applications', () => {
   const flightTimeTo = ref<string>('');
   const maxAltitudeM = ref<number>(120);
   const description = ref<string>('');
+  const permitDocument = ref<File | null>(null);
+  const permitOrganizationName = ref<string>('');
 
   const applicantCity = ref<string>('');
   const flightProvince = ref<string>('');
@@ -56,6 +58,8 @@ export const useApplicationsStore = defineStore('applications', () => {
       flightCity: flightCity.value || undefined,
       applicantPostalCode: applicantPostalCode.value,
       applicantAddress: applicantAddress.value,
+      permitDocument: permitDocument.value ?? undefined,
+      permitOrganizationName: permitOrganizationName.value.trim() || undefined,
       flightArea: flightArea.value
         ? {
             geometry: flightArea.value,
@@ -118,6 +122,8 @@ export const useApplicationsStore = defineStore('applications', () => {
     flightTimeTo,
     maxAltitudeM,
     description,
+    permitDocument,
+    permitOrganizationName,
     applicantCity,
     flightProvince,
     flightCity,

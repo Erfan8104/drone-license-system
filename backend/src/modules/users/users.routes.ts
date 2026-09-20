@@ -7,5 +7,6 @@ const router = Router();
 
 router.get('/me/profile', authMiddleware, asyncHandler(usersController.getProfile));
 router.patch('/me/profile', authMiddleware, asyncHandler(usersController.updateProfile));
+router.patch('/me/password', authMiddleware, asyncHandler(usersController.changePassword));
 
 export default router;

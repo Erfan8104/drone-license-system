@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import CompanyLayout from '@/layouts/CompanyLayout.vue';
+import * as companyService from '@/services/company.service';
 import { useCompanyStore } from '@/stores/company.store';
 import { ACTIVITY_TYPE_LABELS } from '@/types/application';
 import { DISPATCH_STATUS_LABELS, type DispatchStatus } from '@/types/company';
-import { Eye, Search } from 'lucide-vue-next';
+import { exportCompanyApplicationPdf } from '@/utils/exportCompanyApplicationPdf';
+import { Download, Eye, Search } from 'lucide-vue-next';
 import { onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -115,6 +117,15 @@ function formatDateTime(value: string | null): string {
 
 function openDetail(applicationId: string) {
   router.push(`/company/applications/${applicationId}`);
+}
+
+async function exportDispatchPdf(dispatch: (typeof companyStore.applications)[number]) {
+  try {
+    const detail = await companyService.getApplication(dispatch.applicationId);
+    await exportCompanyApplicationPdf(detail);
+  } catch {
+    alert('دریافت اطلاعات کامل و ساخت فایل PDF با خطا مواجه شد. لطفاً دوباره تلاش کنید.');
+  }
 }
 </script>
 
@@ -253,14 +264,24 @@ function openDetail(applicationId: string) {
                 {{ formatDateTime(dispatch.assignedAt) }}
               </td>
               <td class="px-4 py-3">
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1 text-primary-600 hover:text-primary-700 text-xs font-medium transition"
-                  @click="openDetail(dispatch.applicationId)"
-                >
-                  <Eye :size="14" />
-                  مشاهده
-                </button>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1 text-primary-600 hover:text-primary-700 text-xs font-medium transition"
+                    @click="openDetail(dispatch.applicationId)"
+                  >
+                    <Eye :size="14" />
+                    مشاهده
+                  </button>
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-700 text-xs font-medium transition"
+                    @click.stop="exportDispatchPdf(dispatch)"
+                  >
+                    <Download :size="14" />
+                    PDF
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -316,11 +337,23 @@ function openDetail(applicationId: string) {
             </div>
           </div>
 
-          <div class="flex items-center justify-end border-t border-gray-100 pt-3">
-            <span class="inline-flex items-center gap-1 text-primary-600 text-xs font-medium">
+          <div class="flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 text-primary-600 text-xs font-medium"
+              @click.stop="openDetail(dispatch.applicationId)"
+            >
               <Eye :size="14" />
               مشاهده جزئیات
-            </span>
+            </button>
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 text-emerald-600 text-xs font-medium"
+              @click.stop="exportDispatchPdf(dispatch)"
+            >
+              <Download :size="14" />
+              خروجی PDF
+            </button>
           </div>
         </article>
       </div>

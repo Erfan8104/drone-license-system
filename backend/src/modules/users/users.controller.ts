@@ -1,6 +1,10 @@
 import { Request, Response } from 'express';
 import * as usersService from './users.service';
-import { throwIfInvalid, validateProfileInput } from './users.validation';
+import {
+  throwIfInvalid,
+  validateChangePasswordInput,
+  validateProfileInput,
+} from './users.validation';
 
 export async function getProfile(req: Request, res: Response) {
   const userId = req.user!.userId;
@@ -31,5 +35,22 @@ export async function updateProfile(req: Request, res: Response) {
     success: true,
     data: { profile },
     message: 'پروفایل با موفقیت به‌روزرسانی شد.',
+  });
+}
+
+// Phase 2 (پنل شرکت) — تغییر رمز عبور؛ برای همهٔ نقش‌ها کاربرد دارد.
+export async function changePassword(req: Request, res: Response) {
+  const errors = validateChangePasswordInput(req.body);
+  throwIfInvalid(errors);
+
+  const userId = req.user!.userId;
+  const { currentPassword, newPassword } = req.body;
+
+  await usersService.changeMyPassword(userId, currentPassword, newPassword);
+
+  res.status(200).json({
+    success: true,
+    data: null,
+    message: 'رمز عبور با موفقیت تغییر کرد.',
   });
 }

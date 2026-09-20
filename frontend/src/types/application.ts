@@ -85,4 +85,8 @@ export interface LicenseApplication {
   submittedAt: string | null;
   // Phase 5.5: شرکت تأییدکننده نهایی (در صورت وجود)
   approvedCompany?: { id: string; name: string } | null;
+  permitDocumentUrl?: string | null;
+  permitOrganizationName?: string | null;
+  nationalCardDocumentUrl?: string | null;
+  activityLicenseDocumentUrl?: string | null;
 }

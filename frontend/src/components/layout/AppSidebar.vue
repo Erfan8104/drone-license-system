@@ -2,6 +2,7 @@
 import {
   Bell,
   ChevronLeft,
+  FileCheck,
   FileText,
   HelpCircle,
   Home,
@@ -55,7 +56,7 @@ const userRole = computed(() => {
   }
 });
 
-const menuItems = [
+const menuItems = computed(() => [
   {
     title: 'داشبورد',
     icon: Home,
@@ -81,7 +82,16 @@ const menuItems = [
     icon: FileText,
     to: '/applications',
   },
-];
+  ...(authStore.role === 'APPLICANT'
+    ? [
+        {
+          title: 'مجوزهای تاییدشده',
+          icon: FileCheck,
+          to: '/approved-licenses',
+        },
+      ]
+    : []),
+]);
 
 function isActive(path: string) {
   if (path === '/') {
